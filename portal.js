@@ -58,6 +58,31 @@ let loginInProgress = false;
 let activeStageProgress = {};
 let activeStageCompletions = {};
 let pendingSignOutNotice = '';
+let activeParentEmails = [];
+const copyParentEmailsBtn = document.getElementById('copyParentEmailsBtn');
+const copyParentEmailsStatus = document.getElementById('copyParentEmailsStatus');
+const parentEmailsFallback = document.getElementById('parentEmailsFallback');
+const parentEmailsText = document.getElementById('parentEmailsText');
+
+copyParentEmailsBtn.addEventListener('click', async () => {
+  if (!activeParentEmails.length) return;
+  const emails = activeParentEmails.join(', ');
+  copyParentEmailsBtn.disabled = true;
+  try {
+    await navigator.clipboard.writeText(emails);
+    parentEmailsFallback.hidden = true;
+    parentEmailsText.value = '';
+    copyParentEmailsStatus.textContent = `${activeParentEmails.length} parent email address${activeParentEmails.length === 1 ? '' : 'es'} copied. Paste into Gmail's BCC field.`;
+  } catch (error) {
+    parentEmailsText.value = emails;
+    parentEmailsFallback.hidden = false;
+    parentEmailsText.focus();
+    parentEmailsText.select();
+    copyParentEmailsStatus.textContent = "Automatic copying is unavailable. Copy the selected addresses below and paste into Gmail's BCC field.";
+  } finally {
+    copyParentEmailsBtn.disabled = !activeParentEmails.length;
+  }
+});
 
 const showNotice = (message, type = 'info') => {
   portalNotice.textContent = message;
@@ -636,6 +661,13 @@ const loadAdminData = async () => {
     return loadAdminData();
   }
   const activeParentDocs = sortedParentDocs.filter(userDoc => userDoc.data().accountStatus !== 'inactive');
+  activeParentEmails = [...new Set(activeParentDocs
+    .map(parent => String(parent.data().email || '').trim().toLowerCase())
+    .filter(Boolean))];
+  copyParentEmailsBtn.disabled = !activeParentEmails.length;
+  copyParentEmailsStatus.textContent = activeParentEmails.length ? '' : 'No active parent email addresses to copy.';
+  parentEmailsFallback.hidden = true;
+  parentEmailsText.value = '';
   document.getElementById('adminParentCount').textContent = `${usersSnapshot.size} parent account${usersSnapshot.size === 1 ? '' : 's'}`;
   document.getElementById('adminSwimmerCount').textContent = `${activeSwimmerDocs.length} active swimmer${activeSwimmerDocs.length === 1 ? '' : 's'}`;
 
@@ -894,6 +926,11 @@ swimmerForm.addEventListener('submit', async event => {
 });
 
 onAuthStateChanged(auth, async user => {
+  activeParentEmails = [];
+  copyParentEmailsBtn.disabled = true;
+  copyParentEmailsStatus.textContent = '';
+  parentEmailsFallback.hidden = true;
+  parentEmailsText.value = '';
   authView.hidden = Boolean(user);
   dashboardView.hidden = !user;
   parentPanel.hidden = true;

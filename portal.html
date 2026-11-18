@@ -121,6 +121,13 @@
               <h3 id="parentAccountsTitle">Parent Accounts</h3>
               <p>View login emails, send password resets, or deactivate accounts that are no longer needed.</p>
             </div>
+            <div>
+              <button id="copyParentEmailsBtn" class="btn portal-admin-back" type="button" disabled>Copy All Parent Emails</button>
+              <p id="copyParentEmailsStatus" role="status" aria-live="polite"></p>
+              <label id="parentEmailsFallback" class="portal-search" hidden>Parent email addresses
+                <textarea id="parentEmailsText" rows="4" readonly></textarea>
+              </label>
+            </div>
             <label class="portal-search">Search parents
               <input id="parentSearch" type="search" placeholder="Name or email address" aria-controls="parentAccountList" />
             </label>
@@ -273,6 +280,6 @@
     <a href="mailto:barnetpremierswim@gmail.com">Need help?</a>
   </footer>
 
-  <script type="module" src="portal.js?v=20261021-3"></script>
+  <script type="module" src="portal.js?v=20261118-1"></script>
 </body>
 </html>
