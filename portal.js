@@ -685,16 +685,18 @@ const loadAdminData = async () => {
     const user = userDoc.data();
     const parentName = user.displayName || 'Parent account';
     const isInactive = user.accountStatus === 'inactive';
-    const linkedSwimmers = activeSwimmerDocs.filter(swimmerDoc => swimmerDoc.data().parentIds?.includes(userDoc.id)).length;
-    return `<article class="portal-parent-account-row" data-search="${escapeHtml(`${parentName} ${user.email || ''}`)}">
+    const linkedSwimmers = activeSwimmerDocs.filter(swimmerDoc => swimmerDoc.data().parentIds?.includes(userDoc.id));
+    const swimmerNames = linkedSwimmers.map(swimmerDoc => swimmerDoc.data().name || 'Unnamed swimmer').join(', ');
+    return `<article class="portal-parent-account-row" data-search="${escapeHtml(`${parentName} ${user.email || ''} ${swimmerNames}`)}">
       <div class="portal-parent-account-details">
         <strong>${escapeHtml(parentName)}</strong>
         <a href="mailto:${escapeHtml(user.email)}">${escapeHtml(user.email)}</a>
-        <span>${isInactive ? 'Access deactivated' : `${linkedSwimmers} active swimmer${linkedSwimmers === 1 ? '' : 's'}`}</span>
+        <span>${swimmerNames ? `Swimmers: ${escapeHtml(swimmerNames)}` : 'No swimmers linked'}</span>
+        ${isInactive ? '<span>Access deactivated</span>' : ''}
       </div>
       <div class="portal-parent-account-actions">
         <button class="portal-reset-button" type="button" data-reset-email="${escapeHtml(user.email)}" ${isInactive ? 'disabled' : ''}>Send password reset</button>
-        <button class="portal-account-toggle ${isInactive ? 'is-restore' : ''}" type="button" data-parent-account="${escapeHtml(userDoc.id)}" data-parent-name="${escapeHtml(parentName)}" data-parent-action="${isInactive ? 'restore' : 'deactivate'}" data-linked-swimmers="${linkedSwimmers}">${isInactive ? 'Restore access' : 'Deactivate parent'}</button>
+        <button class="portal-account-toggle ${isInactive ? 'is-restore' : ''}" type="button" data-parent-account="${escapeHtml(userDoc.id)}" data-parent-name="${escapeHtml(parentName)}" data-parent-action="${isInactive ? 'restore' : 'deactivate'}" data-linked-swimmers="${linkedSwimmers.length}">${isInactive ? 'Restore access' : 'Deactivate parent'}</button>
       </div>
     </article>`;
   }).join('');
