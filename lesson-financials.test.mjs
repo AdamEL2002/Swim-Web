@@ -53,3 +53,18 @@ test('owner lessons add revenue without adding owner wages, and duplicate childr
   assert.equal(thursday.staffPence, 6250);
   assert.equal(thursday.children, 1);
 });
+
+test('private lesson names are sorted, deduplicated and separated by day and type', () => {
+  const children = [swimmer('Zoe'), swimmer('Amy'), swimmer('Ben', 'Thursday'), swimmer('Cara'), swimmer('Unassigned', 'Monday', 'Adam', '')];
+  const { classes } = buildLessonClasses(children);
+  const finance = {
+    Zoe: { lessonType: '2:1' }, Amy: { lessonType: '2:1' },
+    Ben: { lessonType: '1:1' }, Cara: { lessonType: '1:1' }, Unassigned: { lessonType: '1:1' }
+  };
+  const [monday, thursday] = calculateLessonFinancials([...classes, ...classes], finance);
+  assert.deepEqual(monday.names['2:1'], ['Amy', 'Zoe']);
+  assert.deepEqual(monday.names['1:1'], ['Cara']);
+  assert.deepEqual(thursday.names['1:1'], ['Ben']);
+  assert.deepEqual(thursday.names['2:1'], []);
+  assert.equal(monday.revenuePence, 9000);
+});

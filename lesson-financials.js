@@ -11,20 +11,24 @@ const dailyCosts = [
 
 export const calculateLessonFinancials = (classes, swimmerFinance = {}) => dailyCosts.map(cost => {
   const counts = { group: 0, '2:1': 0, '1:1': 0 };
+  const names = { group: [], '2:1': [], '1:1': [] };
   const ids = new Set();
   for (const group of classes.filter(group => group.day === cost.day)) {
     for (const swimmer of group.swimmers) {
       if (ids.has(swimmer.id)) continue;
       ids.add(swimmer.id);
       const savedType = swimmerFinance[swimmer.id]?.lessonType;
-      counts[Object.hasOwn(lessonTypes, savedType) ? savedType : 'group'] += 1;
+      const type = Object.hasOwn(lessonTypes, savedType) ? savedType : 'group';
+      counts[type] += 1;
+      names[type].push(swimmer.name || 'Unnamed swimmer');
     }
   }
+  Object.values(names).forEach(list => list.sort((a, b) => a.localeCompare(b, 'en-GB', { sensitivity: 'base' })));
   const revenuePence = Object.entries(counts).reduce((total, [type, count]) => total + count * lessonTypes[type].pricePence, 0);
   const rentPence = Math.round(cost.rentalHours * 9500);
   const staffPence = Math.round(cost.staffHours * 2500);
   return {
-    ...cost, counts, children: ids.size, revenuePence, rentPence, staffPence,
+    ...cost, counts, names, children: ids.size, revenuePence, rentPence, staffPence,
     profitPence: revenuePence - rentPence - staffPence
   };
 });

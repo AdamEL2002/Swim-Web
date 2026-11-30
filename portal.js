@@ -24,7 +24,7 @@ import {
 } from 'https://www.gstatic.com/firebasejs/13.0.0/firebase-firestore.js';
 import { firebaseConfig } from './firebase-config.js';
 import { buildLessonClasses, formatLessonTime, lessonTimesForDay, normalizeLessonTime } from './class-schedule.js?v=20261130-1';
-import { calculateLessonFinancials, lessonTypes } from './lesson-financials.js?v=20261130-1';
+import { calculateLessonFinancials, lessonTypes } from './lesson-financials.js?v=20261130-2';
 import {
   stageOutcomeId,
   swimEnglandDucklingSource,
@@ -418,7 +418,7 @@ const renderFinancials = () => {
     <p>${day.children} ${day.children === 1 ? 'child' : 'children'} assigned</p>
     <table>
       <thead><tr><th scope="col">Lesson type</th><th scope="col">Children</th><th scope="col">Income</th></tr></thead>
-      <tbody>${Object.entries(lessonTypes).map(([type, detail]) => `<tr><th scope="row">${detail.label}<small>${money(detail.pricePence)} each</small></th><td>${day.counts[type]}</td><td>${money(day.counts[type] * detail.pricePence)}</td></tr>`).join('')}</tbody>
+      <tbody>${Object.entries(lessonTypes).map(([type, detail]) => `<tr><th scope="row">${detail.label}<small>${money(detail.pricePence)} each</small>${type !== 'group' && day.names[type].length ? `<small>${escapeHtml(day.names[type].join(', '))}</small>` : ''}</th><td>${day.counts[type]}</td><td>${money(day.counts[type] * detail.pricePence)}</td></tr>`).join('')}</tbody>
     </table>
     <dl class="portal-finance-breakdown">
       <div><dt>Expected revenue</dt><dd>${money(day.revenuePence)}</dd></div>
