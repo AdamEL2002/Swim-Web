@@ -1,0 +1,55 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { buildLessonClasses } from './class-schedule.js';
+import { calculateLessonFinancials } from './lesson-financials.js';
+
+const swimmer = (id, day = 'Monday', instructor = 'Adam', time = '15:45') => ({
+  id, name: id, lessonDay: day, instructor, lessonTime: time
+});
+
+test('existing children default to group and retain their original data', () => {
+  const children = [swimmer('a'), swimmer('b')];
+  const original = structuredClone(children);
+  const [monday] = calculateLessonFinancials(buildLessonClasses(children).classes);
+  assert.equal(monday.revenuePence, 2700);
+  assert.deepEqual(monday.counts, { group: 2, '2:1': 0, '1:1': 0 });
+  assert.deepEqual(children, original);
+});
+
+test('2:1 is charged per child, and lesson-type changes recalculate income', () => {
+  const { classes } = buildLessonClasses([swimmer('a'), swimmer('b'), swimmer('c'), swimmer('d')]);
+  const types = { a: { lessonType: '2:1' }, b: { lessonType: '2:1' }, c: { lessonType: '1:1' } };
+  assert.equal(calculateLessonFinancials(classes, types)[0].revenuePence, 10350);
+  types.d = { lessonType: '1:1' };
+  assert.equal(calculateLessonFinancials(classes, types)[0].revenuePence, 13000);
+});
+
+test('rent and staff costs use their separate paid durations', () => {
+  const [monday, thursday] = calculateLessonFinancials([]);
+  assert.equal(monday.rentPence, 23750);
+  assert.equal(monday.staffPence, 6875);
+  assert.equal(monday.profitPence, -30625);
+  assert.equal(thursday.rentPence, 19000);
+  assert.equal(thursday.staffPence, 6250);
+  assert.equal(thursday.profitPence, -25250);
+});
+
+test('assigned children only are counted and archived or incomplete records are excluded', () => {
+  const children = [swimmer('a'), swimmer('b', 'Thursday'), swimmer('unassigned', 'Monday', 'Adam', ''), { ...swimmer('archived'), archived: true }];
+  const result = calculateLessonFinancials(buildLessonClasses(children).classes, { b: { lessonType: '1:1' } });
+  assert.equal(result[0].children, 1);
+  assert.equal(result[1].children, 1);
+  assert.equal(result[0].profitPence, 1350 - 30625);
+  assert.equal(result[1].profitPence, 4000 - 25250);
+  children.push(swimmer('new'));
+  assert.equal(calculateLessonFinancials(buildLessonClasses(children).classes)[0].children, 2);
+});
+
+test('owner lessons add revenue without adding owner wages, and duplicate children are counted once', () => {
+  const child = swimmer('owner', 'Thursday', 'Vahid');
+  const { classes } = buildLessonClasses([child]);
+  const [, thursday] = calculateLessonFinancials([...classes, ...classes]);
+  assert.equal(thursday.revenuePence, 1350);
+  assert.equal(thursday.staffPence, 6250);
+  assert.equal(thursday.children, 1);
+});

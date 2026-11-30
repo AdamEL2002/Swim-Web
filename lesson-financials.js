@@ -1,0 +1,30 @@
+export const lessonTypes = {
+  group: { label: 'Group lesson', pricePence: 1350 },
+  '2:1': { label: '2:1 lesson', pricePence: 2500 },
+  '1:1': { label: '1:1 lesson', pricePence: 4000 }
+};
+
+const dailyCosts = [
+  { day: 'Monday', rentalHours: 2.5, rentalTimes: '3:45 - 6:15 PM', staff: 'Ikram', staffHours: 2.75, staffDuration: '2 hours 45 minutes' },
+  { day: 'Thursday', rentalHours: 2, rentalTimes: '3:45 - 5:45 PM', staff: 'Victoria', staffHours: 2.5, staffDuration: '2 hours 30 minutes' }
+];
+
+export const calculateLessonFinancials = (classes, swimmerFinance = {}) => dailyCosts.map(cost => {
+  const counts = { group: 0, '2:1': 0, '1:1': 0 };
+  const ids = new Set();
+  for (const group of classes.filter(group => group.day === cost.day)) {
+    for (const swimmer of group.swimmers) {
+      if (ids.has(swimmer.id)) continue;
+      ids.add(swimmer.id);
+      const savedType = swimmerFinance[swimmer.id]?.lessonType;
+      counts[Object.hasOwn(lessonTypes, savedType) ? savedType : 'group'] += 1;
+    }
+  }
+  const revenuePence = Object.entries(counts).reduce((total, [type, count]) => total + count * lessonTypes[type].pricePence, 0);
+  const rentPence = Math.round(cost.rentalHours * 9500);
+  const staffPence = Math.round(cost.staffHours * 2500);
+  return {
+    ...cost, counts, children: ids.size, revenuePence, rentPence, staffPence,
+    profitPence: revenuePence - rentPence - staffPence
+  };
+});

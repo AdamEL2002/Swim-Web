@@ -9,20 +9,22 @@ import {
   updateProfile
 } from 'https://www.gstatic.com/firebasejs/13.0.0/firebase-auth.js';
 import {
-  addDoc,
   collection,
   doc,
   getDoc,
   getDocs,
   getFirestore,
+  onSnapshot,
   query,
   serverTimestamp,
   setDoc,
   updateDoc,
-  where
+  where,
+  writeBatch
 } from 'https://www.gstatic.com/firebasejs/13.0.0/firebase-firestore.js';
 import { firebaseConfig } from './firebase-config.js';
 import { buildLessonClasses, formatLessonTime, lessonTimesForDay, normalizeLessonTime } from './class-schedule.js?v=20261130-1';
+import { calculateLessonFinancials, lessonTypes } from './lesson-financials.js?v=20261130-1';
 import {
   stageOutcomeId,
   swimEnglandDucklingSource,
@@ -47,6 +49,7 @@ const adminHome = document.getElementById('adminHome');
 const parentsAdminView = document.getElementById('parentsAdminView');
 const swimmersAdminView = document.getElementById('swimmersAdminView');
 const classesAdminView = document.getElementById('classesAdminView');
+const financialsAdminView = document.getElementById('financialsAdminView');
 const swimmerForm = document.getElementById('swimmerForm');
 const stageChecklistEditor = document.getElementById('stageChecklistEditor');
 const stageChecklistItems = document.getElementById('stageChecklistItems');
@@ -62,6 +65,10 @@ let activeStageCompletions = {};
 let pendingSignOutNotice = '';
 let activeParentEmails = [];
 let adminSwimmers = [];
+let swimmerFinance = {};
+let financeReady = false;
+let scheduleReady = false;
+let stopFinancialUpdates = () => {};
 const copyParentEmailsBtn = document.getElementById('copyParentEmailsBtn');
 const copyParentEmailsStatus = document.getElementById('copyParentEmailsStatus');
 const parentEmailsFallback = document.getElementById('parentEmailsFallback');
@@ -187,6 +194,7 @@ const showAdminView = view => {
   parentsAdminView.hidden = view !== 'parents';
   swimmersAdminView.hidden = view !== 'swimmers';
   classesAdminView.hidden = view !== 'classes';
+  financialsAdminView.hidden = view !== 'financials';
   swimmerForm.hidden = true;
   window.scrollTo({ top: 0, behavior: 'smooth' });
 };
@@ -324,6 +332,8 @@ const openSwimmerEditor = async id => {
     setExistingChoice(swimmerForm.elements.instructor, swimmer.instructor, instructors);
     setExistingChoice(swimmerForm.elements.lessonDay, swimmer.lessonDay, lessonDays);
     populateLessonTimes(swimmer.lessonTime || '', true);
+    const savedType = swimmerFinance[swimmerDoc.id]?.lessonType;
+    swimmerForm.elements.lessonType.value = financeReady ? (Object.hasOwn(lessonTypes, savedType) ? savedType : 'group') : '';
     renderStageEditor(swimmer.stage || '');
     swimmerForm.elements.latestNote.value = swimmer.latestNote || '';
     document.getElementById('swimmerFormTitle').textContent = `Update ${swimmer.name}`;
@@ -374,6 +384,83 @@ const renderClasses = () => {
   document.getElementById('unassignedSwimmers').innerHTML = `<ul>${filteredUnassigned.map(swimmer => swimmerRow(swimmer, true)).join('')}</ul>`;
   document.getElementById('unassignedClasses').hidden = !filteredUnassigned.length;
   document.getElementById('adminClassCount').textContent = `${classes.length} class${classes.length === 1 ? '' : 'es'} \u00b7 ${unassigned.length} unassigned swimmer${unassigned.length === 1 ? '' : 's'}`;
+};
+
+const money = pence => new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP' }).format(pence / 100);
+
+const renderFinancials = () => {
+  const notice = document.getElementById('financialsNotice');
+  const summary = document.getElementById('financialsSummary');
+  const days = document.getElementById('financialsDays');
+  swimmerForm.elements.lessonType.disabled = !financeReady;
+  if (financeReady && !swimmerForm.elements.lessonType.value) {
+    const type = swimmerFinance[swimmerForm.elements.swimmerId.value]?.lessonType;
+    swimmerForm.elements.lessonType.value = Object.hasOwn(lessonTypes, type) ? type : 'group';
+  }
+  document.getElementById('lessonFinanceNotice').hidden = financeReady;
+  if (!financeReady || !scheduleReady) {
+    summary.replaceChildren();
+    days.replaceChildren();
+    notice.textContent = 'Financial data is unavailable. Publish the updated Firestore rules, then refresh the portal. If the rules are already published, check your connection and admin access.';
+    notice.hidden = false;
+    return;
+  }
+  notice.hidden = true;
+  const { classes, unassigned } = buildLessonClasses(adminSwimmers);
+  const totals = calculateLessonFinancials(classes, swimmerFinance);
+  const revenue = totals.reduce((sum, day) => sum + day.revenuePence, 0);
+  const profit = totals.reduce((sum, day) => sum + day.profitPence, 0);
+  summary.innerHTML = `<p>Both days &middot; Expected weekly revenue <strong>${money(revenue)}</strong></p>
+    <p>Expected weekly profit <strong class="${profit < 0 ? 'is-loss' : ''}">${money(profit)}</strong></p>
+    <p>${unassigned.length} unassigned ${unassigned.length === 1 ? 'child excluded' : 'children excluded'}</p>`;
+  days.innerHTML = totals.map(day => `<article class="portal-finance-day">
+    <h3>${day.day}</h3>
+    <p>${day.children} ${day.children === 1 ? 'child' : 'children'} assigned</p>
+    <table>
+      <thead><tr><th scope="col">Lesson type</th><th scope="col">Children</th><th scope="col">Income</th></tr></thead>
+      <tbody>${Object.entries(lessonTypes).map(([type, detail]) => `<tr><th scope="row">${detail.label}<small>${money(detail.pricePence)} each</small></th><td>${day.counts[type]}</td><td>${money(day.counts[type] * detail.pricePence)}</td></tr>`).join('')}</tbody>
+    </table>
+    <dl class="portal-finance-breakdown">
+      <div><dt>Expected revenue</dt><dd>${money(day.revenuePence)}</dd></div>
+      <div><dt>Pool rent<small>${day.rentalTimes} &middot; ${day.rentalHours} hours at £95/hour</small></dt><dd>−${money(day.rentPence)}</dd></div>
+      <div><dt>${day.staff}<small>${day.staffDuration} at £25/hour</small></dt><dd>−${money(day.staffPence)}</dd></div>
+      <div><dt>Adam &amp; Vahid wages</dt><dd>£0.00</dd></div>
+      <div class="portal-finance-profit ${day.profitPence < 0 ? 'is-loss' : ''}"><dt>Expected profit</dt><dd>${money(day.profitPence)}</dd></div>
+    </dl>
+  </article>`).join('');
+};
+
+const loadFinancialData = async () => {
+  try {
+    const snapshot = await getDocs(collection(db, 'swimmerFinance'));
+    swimmerFinance = Object.fromEntries(snapshot.docs.map(record => [record.id, record.data()]));
+    financeReady = true;
+  } catch (error) {
+    swimmerFinance = {};
+    financeReady = false;
+  }
+  renderFinancials();
+};
+
+const watchFinancialData = () => {
+  const stopFinance = onSnapshot(collection(db, 'swimmerFinance'), snapshot => {
+    swimmerFinance = Object.fromEntries(snapshot.docs.map(record => [record.id, record.data()]));
+    financeReady = true;
+    renderFinancials();
+  }, () => { financeReady = false; renderFinancials(); });
+  const stopSwimmers = onSnapshot(collection(db, 'swimmers'), snapshot => {
+    adminSwimmers = snapshot.docs.filter(record => !record.data().archived).map(record => {
+      const swimmer = record.data();
+      return { ...swimmer, id: record.id,
+        lessonDay: normalizedChoice(swimmer.lessonDay, lessonDays),
+        instructor: normalizedChoice(swimmer.instructor, instructors)
+      };
+    });
+    scheduleReady = true;
+    renderClasses();
+    renderFinancials();
+  }, () => { scheduleReady = false; renderFinancials(); });
+  stopFinancialUpdates = () => { stopFinance(); stopSwimmers(); };
 };
 
 ['classDayFilter', 'classInstructorFilter'].forEach(id => {
@@ -769,6 +856,8 @@ const loadAdminData = async () => {
     };
   });
   renderClasses();
+  scheduleReady = true;
+  await loadFinancialData();
   activeParentEmails = [...new Set(activeParentDocs
     .map(parent => String(parent.data().email || '').trim().toLowerCase())
     .filter(Boolean))];
@@ -941,6 +1030,7 @@ document.getElementById('newSwimmerBtn').addEventListener('click', () => {
   showAdminView('swimmers');
   swimmerForm.reset();
   populateLessonTimes();
+  swimmerForm.elements.lessonType.value = financeReady ? 'group' : '';
   activeStageProgress = {};
   activeStageCompletions = {};
   renderStageEditor('');
@@ -997,14 +1087,26 @@ swimmerForm.addEventListener('submit', async event => {
   };
 
   try {
+    const swimmerRef = swimmerId ? doc(db, 'swimmers', swimmerId) : doc(collection(db, 'swimmers'));
+    const batch = writeBatch(db);
     if (swimmerId) {
-      await updateDoc(doc(db, 'swimmers', swimmerId), swimmerData);
+      batch.update(swimmerRef, swimmerData);
     } else {
-      await addDoc(collection(db, 'swimmers'), {
+      batch.set(swimmerRef, {
         ...swimmerData,
         createdAt: serverTimestamp()
       });
     }
+    if (financeReady && !swimmerForm.elements.lessonType.disabled) {
+      const lessonType = data.get('lessonType');
+      if (!Object.hasOwn(lessonTypes, lessonType)) throw new Error('Invalid lesson type');
+      batch.set(doc(db, 'swimmerFinance', swimmerRef.id), {
+        lessonType,
+        updatedAt: serverTimestamp(),
+        updatedBy: auth.currentUser.uid
+      }, { merge: true });
+    }
+    await batch.commit();
     swimmerForm.hidden = true;
     swimmerForm.reset();
     activeStageProgress = {};
@@ -1021,6 +1123,13 @@ swimmerForm.addEventListener('submit', async event => {
 });
 
 onAuthStateChanged(auth, async user => {
+  stopFinancialUpdates();
+  swimmerFinance = {};
+  financeReady = false;
+  scheduleReady = false;
+  financialsAdminView.hidden = true;
+  document.getElementById('financialsSummary').replaceChildren();
+  document.getElementById('financialsDays').replaceChildren();
   adminSwimmers = [];
   classesAdminView.hidden = true;
   document.getElementById('classList').replaceChildren();
@@ -1072,6 +1181,7 @@ onAuthStateChanged(auth, async user => {
       adminPanel.hidden = false;
       showAdminView('home');
       await loadAdminData();
+      watchFinancialData();
     } else {
       parentPanel.hidden = false;
       await loadParentSwimmers(user.uid);

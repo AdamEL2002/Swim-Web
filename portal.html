@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=20261130-3" />
+  <link rel="stylesheet" href="styles.css?v=20261130-4" />
 </head>
 <body class="portal-page">
   <header class="portal-topbar">
@@ -88,6 +88,11 @@
               <span>Manage lessons</span>
               <small id="adminClassCount">Loading classes...</small>
               <strong>View lessons <span aria-hidden="true">&rarr;</span></strong>
+            </button>
+            <button class="portal-admin-menu-button" type="button" data-admin-view="financials">
+              <span>Financials</span>
+              <small>Daily revenue, rent, staff costs and profit</small>
+              <strong>View financials <span aria-hidden="true">&rarr;</span></strong>
             </button>
           </div>
         </div>
@@ -209,6 +214,14 @@
                   <option value="">Not assigned</option>
                 </select>
               </label>
+              <label>Lesson type (admin only)
+                <select name="lessonType" disabled>
+                  <option value="group">Group lesson - £13.50 per child</option>
+                  <option value="2:1">2:1 lesson - £25 per child</option>
+                  <option value="1:1">1:1 lesson - £40 per child</option>
+                </select>
+              </label>
+              <p id="lessonFinanceNotice" class="portal-form-help" hidden>Lesson types are unavailable until the updated Firestore rules have been published.</p>
               <fieldset class="portal-stage-editor" id="stageChecklistEditor" hidden>
                 <legend>Swim England requirements</legend>
                 <div class="portal-stage-editor-head">
@@ -298,6 +311,19 @@
             <div id="unassignedSwimmers"></div>
           </section>
         </section>
+        <section id="financialsAdminView" class="portal-admin-view" hidden>
+          <div class="portal-admin-heading">
+            <div>
+              <p class="section-label">Instructor Area</p>
+              <h2>Financials</h2>
+            </div>
+            <button class="btn portal-admin-back" type="button" data-admin-home>&larr; Back to dashboard</button>
+          </div>
+          <p class="portal-finance-intro">Expected income per scheduled teaching day, counting children assigned to classes. Profit is after pool rent and staff wages, before other expenses and tax.</p>
+          <p id="financialsNotice" class="portal-notice" role="status" hidden></p>
+          <div id="financialsSummary" class="portal-finance-summary"></div>
+          <div id="financialsDays" class="portal-finance-days"></div>
+        </section>
       </section>
 
       <div class="portal-account-actions portal-account-actions-bottom">
@@ -323,6 +349,6 @@
     <a href="mailto:barnetpremierswim@gmail.com">Need help?</a>
   </footer>
 
-  <script type="module" src="portal.js?v=20261130-3"></script>
+  <script type="module" src="portal.js?v=20261130-4"></script>
 </body>
 </html>
