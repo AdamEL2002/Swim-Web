@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=20261021-3" />
+  <link rel="stylesheet" href="styles.css?v=20261130-2" />
 </head>
 <body class="portal-page">
   <header class="portal-topbar">
@@ -83,6 +83,11 @@
               <span>Manage swimmers</span>
               <small id="adminSwimmerCount">Loading swimmers...</small>
               <strong>View swimmers <span aria-hidden="true">&rarr;</span></strong>
+            </button>
+            <button class="portal-admin-menu-button" type="button" data-admin-view="classes">
+              <span>Manage lessons</span>
+              <small id="adminClassCount">Loading classes...</small>
+              <strong>View lessons <span aria-hidden="true">&rarr;</span></strong>
             </button>
           </div>
         </div>
@@ -199,6 +204,11 @@
                   <option>Thursday</option>
                 </select>
               </label>
+              <label>Lesson start time
+                <select name="lessonTime">
+                  <option value="">Not assigned</option>
+                </select>
+              </label>
               <fieldset class="portal-stage-editor" id="stageChecklistEditor" hidden>
                 <legend>Swim England requirements</legend>
                 <div class="portal-stage-editor-head">
@@ -255,6 +265,39 @@
             </div>
           </div>
         </section>
+        <section id="classesAdminView" class="portal-admin-view" hidden>
+          <div class="portal-admin-heading">
+            <div>
+              <p class="section-label">Instructor Area</p>
+              <h2>Manage Lessons</h2>
+            </div>
+            <button class="btn portal-admin-back" type="button" data-admin-home>&larr; Back to dashboard</button>
+          </div>
+          <div class="portal-form-row">
+            <label class="portal-search">Lesson day
+              <select id="classDayFilter">
+                <option value="">All days</option>
+                <option>Monday</option>
+                <option>Thursday</option>
+              </select>
+            </label>
+            <label class="portal-search">Instructor
+              <select id="classInstructorFilter">
+                <option value="">All instructors</option>
+                <option>Vahid</option>
+                <option>Adam</option>
+                <option>Victoria</option>
+                <option>Ikram</option>
+              </select>
+            </label>
+          </div>
+          <div id="classList" class="portal-class-grid"></div>
+          <p id="noClasses" class="portal-search-empty" role="status" hidden>No classes match these filters.</p>
+          <section id="unassignedClasses" class="portal-unassigned" hidden>
+            <h3>Unassigned</h3>
+            <div id="unassignedSwimmers"></div>
+          </section>
+        </section>
       </section>
 
       <div class="portal-account-actions portal-account-actions-bottom">
@@ -280,6 +323,6 @@
     <a href="mailto:barnetpremierswim@gmail.com">Need help?</a>
   </footer>
 
-  <script type="module" src="portal.js?v=20261130-1"></script>
+  <script type="module" src="portal.js?v=20261130-2"></script>
 </body>
 </html>

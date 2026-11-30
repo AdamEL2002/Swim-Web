@@ -22,6 +22,7 @@ import {
   where
 } from 'https://www.gstatic.com/firebasejs/13.0.0/firebase-firestore.js';
 import { firebaseConfig } from './firebase-config.js';
+import { buildLessonClasses, formatLessonTime, lessonTimesForDay, normalizeLessonTime } from './class-schedule.js?v=20261130-1';
 import {
   stageOutcomeId,
   swimEnglandDucklingSource,
@@ -45,6 +46,7 @@ const adminPanel = document.getElementById('adminPanel');
 const adminHome = document.getElementById('adminHome');
 const parentsAdminView = document.getElementById('parentsAdminView');
 const swimmersAdminView = document.getElementById('swimmersAdminView');
+const classesAdminView = document.getElementById('classesAdminView');
 const swimmerForm = document.getElementById('swimmerForm');
 const stageChecklistEditor = document.getElementById('stageChecklistEditor');
 const stageChecklistItems = document.getElementById('stageChecklistItems');
@@ -59,6 +61,7 @@ let activeStageProgress = {};
 let activeStageCompletions = {};
 let pendingSignOutNotice = '';
 let activeParentEmails = [];
+let adminSwimmers = [];
 const copyParentEmailsBtn = document.getElementById('copyParentEmailsBtn');
 const copyParentEmailsStatus = document.getElementById('copyParentEmailsStatus');
 const parentEmailsFallback = document.getElementById('parentEmailsFallback');
@@ -124,6 +127,26 @@ const setExistingChoice = (select, value, choices) => {
   }
   select.value = normalized;
 };
+
+const populateLessonTimes = (value = '', preserveExisting = false) => {
+  const select = swimmerForm.elements.lessonTime;
+  const day = normalizedChoice(swimmerForm.elements.lessonDay.value, lessonDays);
+  const times = lessonTimesForDay(day);
+  select.replaceChildren(new Option('Not assigned', ''));
+  times.forEach(time => select.add(new Option(formatLessonTime(time), time)));
+  const normalized = normalizeLessonTime(value);
+  if (times.includes(normalized)) {
+    select.value = normalized;
+  } else if (preserveExisting && value) {
+    const option = new Option(`${value} (current)`, value);
+    select.add(option);
+    select.value = value;
+  }
+};
+
+swimmerForm.elements.lessonDay.addEventListener('change', () => {
+  populateLessonTimes(swimmerForm.elements.lessonTime.value);
+});
 const filterSwimmers = () => {
   filterDirectory('swimmerSearch', 'adminSwimmerList', 'noSwimmerSearchResults');
   const list = document.getElementById('adminSwimmerList');
@@ -163,6 +186,7 @@ const showAdminView = view => {
   adminHome.hidden = view !== 'home';
   parentsAdminView.hidden = view !== 'parents';
   swimmersAdminView.hidden = view !== 'swimmers';
+  classesAdminView.hidden = view !== 'classes';
   swimmerForm.hidden = true;
   window.scrollTo({ top: 0, behavior: 'smooth' });
 };
@@ -283,6 +307,63 @@ const escapeHtml = value => String(value ?? '')
   .replaceAll('>', '&gt;')
   .replaceAll('"', '&quot;')
   .replaceAll("'", '&#039;');
+
+const openSwimmerEditor = async id => {
+  try {
+    const swimmerDoc = await getDoc(doc(db, 'swimmers', id));
+    if (!swimmerDoc.exists()) throw new Error('Swimmer not found');
+    const swimmer = swimmerDoc.data();
+    showAdminView('swimmers');
+    swimmerForm.reset();
+    swimmerForm.elements.swimmerId.value = swimmerDoc.id;
+    swimmerForm.elements.name.value = swimmer.name || '';
+    swimmerForm.elements.parentUid.value = swimmer.parentIds?.[0] || '';
+    swimmerForm.elements.stage.value = swimmer.stage || '';
+    activeStageProgress = structuredClone(swimmer.stageProgress || {});
+    activeStageCompletions = { ...(swimmer.stageCompletions || {}) };
+    setExistingChoice(swimmerForm.elements.instructor, swimmer.instructor, instructors);
+    setExistingChoice(swimmerForm.elements.lessonDay, swimmer.lessonDay, lessonDays);
+    populateLessonTimes(swimmer.lessonTime || '', true);
+    renderStageEditor(swimmer.stage || '');
+    swimmerForm.elements.latestNote.value = swimmer.latestNote || '';
+    document.getElementById('swimmerFormTitle').textContent = `Update ${swimmer.name}`;
+    swimmerForm.hidden = false;
+    swimmerForm.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  } catch (error) {
+    showNotice('The swimmer could not be opened. Please refresh and try again.', 'error');
+  }
+};
+
+const renderClasses = () => {
+  const { classes, unassigned } = buildLessonClasses(adminSwimmers);
+  const day = document.getElementById('classDayFilter').value;
+  const instructor = document.getElementById('classInstructorFilter').value;
+  const filtered = classes.filter(group => (!day || group.day === day) && (!instructor || group.instructor === instructor));
+  const swimmerRow = (swimmer, unassigned = false) => `<li class="portal-class-swimmer">
+    <div><strong>${escapeHtml(swimmer.name)}</strong><span>${escapeHtml(swimmer.stage || '')}${unassigned ? ` &middot; ${escapeHtml(swimmer.lessonDay || 'Day not assigned')} &middot; ${escapeHtml(swimmer.instructor || 'Instructor not assigned')} &middot; ${escapeHtml(formatLessonTime(swimmer.lessonTime))}` : ''}</span></div>
+    <button class="portal-edit-button" type="button" data-class-edit="${escapeHtml(swimmer.id)}">${unassigned ? 'Set lesson details' : 'Edit progress'}</button>
+  </li>`;
+  document.getElementById('classList').innerHTML = filtered.map(group => `<article class="portal-class-card">
+    <header><h3>${escapeHtml(group.day)} &middot; ${formatLessonTime(group.time)}</h3><p>${escapeHtml(group.instructor)} &middot; ${group.swimmers.length} swimmer${group.swimmers.length === 1 ? '' : 's'}</p></header>
+    <ul>${group.swimmers.map(swimmer => swimmerRow(swimmer)).join('')}</ul>
+  </article>`).join('');
+  document.getElementById('noClasses').hidden = filtered.length > 0;
+  const filteredUnassigned = unassigned.filter(swimmer =>
+    (!day || !swimmer.lessonDay || matchingChoices(swimmer.lessonDay, lessonDays).includes(day))
+    && (!instructor || !swimmer.instructor || matchingChoices(swimmer.instructor, instructors).includes(instructor))
+  );
+  document.getElementById('unassignedSwimmers').innerHTML = `<ul>${filteredUnassigned.map(swimmer => swimmerRow(swimmer, true)).join('')}</ul>`;
+  document.getElementById('unassignedClasses').hidden = !filteredUnassigned.length;
+  document.getElementById('adminClassCount').textContent = `${classes.length} class${classes.length === 1 ? '' : 'es'} \u00b7 ${unassigned.length} unassigned swimmer${unassigned.length === 1 ? '' : 's'}`;
+};
+
+['classDayFilter', 'classInstructorFilter'].forEach(id => {
+  document.getElementById(id).addEventListener('change', renderClasses);
+});
+classesAdminView.addEventListener('click', event => {
+  const button = event.target.closest('[data-class-edit]');
+  if (button) openSwimmerEditor(button.dataset.classEdit);
+});
 
 const getStageOutcomes = stage => swimEnglandStages[stage] || [];
 
@@ -661,6 +742,14 @@ const loadAdminData = async () => {
     return loadAdminData();
   }
   const activeParentDocs = sortedParentDocs.filter(userDoc => userDoc.data().accountStatus !== 'inactive');
+  adminSwimmers = activeSwimmerDocs.map(swimmerDoc => {
+    const swimmer = swimmerDoc.data();
+    return { ...swimmer, id: swimmerDoc.id,
+      lessonDay: normalizedChoice(swimmer.lessonDay, lessonDays),
+      instructor: normalizedChoice(swimmer.instructor, instructors)
+    };
+  });
+  renderClasses();
   activeParentEmails = [...new Set(activeParentDocs
     .map(parent => String(parent.data().email || '').trim().toLowerCase())
     .filter(Boolean))];
@@ -760,7 +849,7 @@ const loadAdminData = async () => {
     const day = normalizedChoice(swimmer.lessonDay, lessonDays);
     const instructor = normalizedChoice(swimmer.instructor, instructors);
     return `<article class="portal-admin-row" data-name="${escapeHtml(swimmer.name)}" data-day="${escapeHtml(day)}" data-instructor="${escapeHtml(instructor)}" data-search="${escapeHtml(`${swimmer.name || ''} ${swimmer.stage || ''} ${day} ${instructor}`)}">
-      <div><strong>${escapeHtml(swimmer.name)}</strong><span>${escapeHtml(swimmer.stage)} · ${escapeHtml(day || 'Day not set')}</span><span>${escapeHtml(instructor || 'Instructor not set')}</span></div>
+      <div><strong>${escapeHtml(swimmer.name)}</strong><span>${escapeHtml(swimmer.stage)} · ${escapeHtml(day || 'Day not set')}${swimmer.lessonTime ? ` &middot; ${escapeHtml(formatLessonTime(swimmer.lessonTime))}` : ''}</span><span>${escapeHtml(instructor || 'Instructor not set')}</span></div>
       <div class="portal-admin-row-actions">
         <button class="portal-preview-button" type="button" data-preview-parent="${escapeHtml(parentUid)}" ${parentUid ? '' : 'disabled'}>Preview parent view</button>
         <button class="portal-edit-button" type="button" data-edit-swimmer="${escapeHtml(swimmerDoc.id)}">Edit progress</button>
@@ -803,24 +892,7 @@ const loadAdminData = async () => {
   });
 
   list.querySelectorAll('[data-edit-swimmer]').forEach(button => {
-    button.addEventListener('click', async () => {
-      const swimmerDoc = await getDoc(doc(db, 'swimmers', button.dataset.editSwimmer));
-      if (!swimmerDoc.exists()) return;
-      const swimmer = swimmerDoc.data();
-      swimmerForm.elements.swimmerId.value = swimmerDoc.id;
-      swimmerForm.elements.name.value = swimmer.name || '';
-      swimmerForm.elements.parentUid.value = swimmer.parentIds?.[0] || '';
-      swimmerForm.elements.stage.value = swimmer.stage || '';
-      activeStageProgress = structuredClone(swimmer.stageProgress || {});
-      activeStageCompletions = { ...(swimmer.stageCompletions || {}) };
-      setExistingChoice(swimmerForm.elements.instructor, swimmer.instructor, instructors);
-      setExistingChoice(swimmerForm.elements.lessonDay, swimmer.lessonDay, lessonDays);
-      renderStageEditor(swimmer.stage || '');
-      swimmerForm.elements.latestNote.value = swimmer.latestNote || '';
-      document.getElementById('swimmerFormTitle').textContent = `Update ${swimmer.name}`;
-      swimmerForm.hidden = false;
-      swimmerForm.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    });
+    button.addEventListener('click', () => openSwimmerEditor(button.dataset.editSwimmer));
   });
 
   list.querySelectorAll('[data-remove-swimmer]').forEach(button => {
@@ -849,6 +921,7 @@ const loadAdminData = async () => {
 document.getElementById('newSwimmerBtn').addEventListener('click', () => {
   showAdminView('swimmers');
   swimmerForm.reset();
+  populateLessonTimes();
   activeStageProgress = {};
   activeStageCompletions = {};
   renderStageEditor('');
@@ -895,6 +968,7 @@ swimmerForm.addEventListener('submit', async event => {
     stage,
     instructor: data.get('instructor').trim(),
     lessonDay: data.get('lessonDay').trim(),
+    lessonTime: data.get('lessonTime').trim(),
     progress: calculatedProgress ?? 0,
     stageProgress: activeStageProgress,
     stageCompletions: activeStageCompletions,
@@ -928,6 +1002,10 @@ swimmerForm.addEventListener('submit', async event => {
 });
 
 onAuthStateChanged(auth, async user => {
+  adminSwimmers = [];
+  classesAdminView.hidden = true;
+  document.getElementById('classList').replaceChildren();
+  document.getElementById('unassignedSwimmers').replaceChildren();
   activeParentEmails = [];
   copyParentEmailsBtn.disabled = true;
   copyParentEmailsStatus.textContent = '';
