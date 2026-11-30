@@ -343,10 +343,29 @@ const renderClasses = () => {
     <div><strong>${escapeHtml(swimmer.name)}</strong><span>${escapeHtml(swimmer.stage || '')}${unassigned ? ` &middot; ${escapeHtml(swimmer.lessonDay || 'Day not assigned')} &middot; ${escapeHtml(swimmer.instructor || 'Instructor not assigned')} &middot; ${escapeHtml(formatLessonTime(swimmer.lessonTime))}` : ''}</span></div>
     <button class="portal-edit-button" type="button" data-class-edit="${escapeHtml(swimmer.id)}">${unassigned ? 'Set lesson details' : 'Edit progress'}</button>
   </li>`;
-  document.getElementById('classList').innerHTML = filtered.map(group => `<article class="portal-class-card">
-    <header><h3>${escapeHtml(group.day)} &middot; ${formatLessonTime(group.time)}</h3><p>${escapeHtml(group.instructor)} &middot; ${group.swimmers.length} swimmer${group.swimmers.length === 1 ? '' : 's'}</p></header>
-    <ul>${group.swimmers.map(swimmer => swimmerRow(swimmer)).join('')}</ul>
-  </article>`).join('');
+  document.getElementById('classList').innerHTML = lessonDays
+    .filter(lessonDay => !day || lessonDay === day)
+    .map(lessonDay => {
+      const groups = filtered.filter(group => group.day === lessonDay);
+      const total = classes.filter(group => group.day === lessonDay).reduce((count, group) => count + group.swimmers.length, 0);
+      const shown = groups.reduce((count, group) => count + group.swimmers.length, 0);
+      const times = [...new Set(groups.map(group => group.time))];
+      return `<section class="portal-class-day">
+        <header class="portal-class-day-heading">
+          <h3>${escapeHtml(lessonDay)}</h3>
+          <p>${total} ${total === 1 ? 'child' : 'children'} assigned${instructor ? ` &middot; ${shown} shown` : ''}</p>
+        </header>
+        ${times.map(time => `<section class="portal-class-time">
+          <h4>${formatLessonTime(time)}</h4>
+          <div class="portal-class-instructors">
+            ${groups.filter(group => group.time === time).map(group => `<article class="portal-class-card">
+              <header><h5>${escapeHtml(group.instructor)}</h5><p>${group.swimmers.length} ${group.swimmers.length === 1 ? 'child' : 'children'}</p></header>
+              <ul>${group.swimmers.map(swimmer => swimmerRow(swimmer)).join('')}</ul>
+            </article>`).join('')}
+          </div>
+        </section>`).join('')}
+      </section>`;
+    }).join('');
   document.getElementById('noClasses').hidden = filtered.length > 0;
   const filteredUnassigned = unassigned.filter(swimmer =>
     (!day || !swimmer.lessonDay || matchingChoices(swimmer.lessonDay, lessonDays).includes(day))

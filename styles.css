@@ -3292,7 +3292,39 @@ footer {
 }
 .portal-class-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 36px;
+}
+.portal-class-day {
+  min-width: 0;
+}
+.portal-class-day-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin-bottom: 20px;
+  padding-bottom: 12px;
+  border-bottom: 2px solid var(--aqua);
+  color: var(--navy);
+}
+.portal-class-day-heading h3 {
+  font-size: 1.5rem;
+}
+.portal-class-day-heading p {
+  font-weight: 700;
+}
+.portal-class-time + .portal-class-time {
+  margin-top: 26px;
+}
+.portal-class-time h4 {
+  margin-bottom: 12px;
+  color: var(--navy);
+  font-size: 1.15rem;
+}
+.portal-class-instructors {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 16px;
 }
 .portal-class-card {
@@ -3306,7 +3338,7 @@ footer {
 .portal-class-card header {
   margin-bottom: 14px;
 }
-.portal-class-card h3,
+.portal-class-card h5,
 .portal-unassigned h3 {
   color: var(--navy);
   font-size: 1.15rem;
@@ -3341,8 +3373,13 @@ footer {
 .portal-unassigned {
   margin-top: 28px;
 }
+@media (max-width: 980px) {
+  .portal-class-instructors {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
 @media (max-width: 700px) {
-  .portal-class-grid {
+  .portal-class-instructors {
     grid-template-columns: 1fr;
   }
 }
