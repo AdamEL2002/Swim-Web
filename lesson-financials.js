@@ -26,9 +26,11 @@ export const calculateLessonFinancials = (classes, swimmerFinance = {}) => daily
   Object.values(names).forEach(list => list.sort((a, b) => a.localeCompare(b, 'en-GB', { sensitivity: 'base' })));
   const revenuePence = Object.entries(counts).reduce((total, [type, count]) => total + count * lessonTypes[type].pricePence, 0);
   const rentPence = Math.round(cost.rentalHours * 9500);
-  const staffPence = Math.round(cost.staffHours * 2500);
+  const primaryStaffPence = Math.round(cost.staffHours * 2500);
+  const massiPence = Math.round(cost.staffHours * 1500);
+  const staffPence = primaryStaffPence + massiPence;
   return {
-    ...cost, counts, names, children: ids.size, revenuePence, rentPence, staffPence,
+    ...cost, counts, names, children: ids.size, revenuePence, rentPence, staffPence, primaryStaffPence, massiPence,
     profitPence: revenuePence - rentPence - staffPence
   };
 });

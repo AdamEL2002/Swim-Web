@@ -24,7 +24,7 @@ import {
 } from 'https://www.gstatic.com/firebasejs/13.0.0/firebase-firestore.js';
 import { firebaseConfig } from './firebase-config.js';
 import { buildLessonClasses, formatLessonTime, lessonTimesForDay, normalizeLessonTime } from './class-schedule.js?v=20261130-1';
-import { calculateLessonFinancials, lessonTypes } from './lesson-financials.js?v=20261130-2';
+import { calculateLessonFinancials, lessonTypes } from './lesson-financials.js?v=20261130-3';
 import {
   stageOutcomeId,
   swimEnglandDucklingSource,
@@ -423,7 +423,8 @@ const renderFinancials = () => {
     <dl class="portal-finance-breakdown">
       <div><dt>Expected revenue</dt><dd>${money(day.revenuePence)}</dd></div>
       <div><dt>Pool rent<small>${day.rentalTimes} &middot; ${day.rentalHours} hours at £95/hour</small></dt><dd>−${money(day.rentPence)}</dd></div>
-      <div><dt>${day.staff}<small>${day.staffDuration} at £25/hour</small></dt><dd>−${money(day.staffPence)}</dd></div>
+      <div><dt>${day.staff}<small>${day.staffDuration} at £25/hour</small></dt><dd>−${money(day.primaryStaffPence)}</dd></div>
+      <div><dt>Massi<small>${day.staffDuration} at £15/hour</small></dt><dd>−${money(day.massiPence)}</dd></div>
       <div><dt>Adam &amp; Vahid wages</dt><dd>£0.00</dd></div>
       <div class="portal-finance-profit ${day.profitPence < 0 ? 'is-loss' : ''}"><dt>Expected profit</dt><dd>${money(day.profitPence)}</dd></div>
     </dl>

@@ -27,11 +27,15 @@ test('2:1 is charged per child, and lesson-type changes recalculate income', () 
 test('rent and staff costs use their separate paid durations', () => {
   const [monday, thursday] = calculateLessonFinancials([]);
   assert.equal(monday.rentPence, 23750);
-  assert.equal(monday.staffPence, 6875);
-  assert.equal(monday.profitPence, -30625);
+  assert.equal(monday.primaryStaffPence, 6875);
+  assert.equal(monday.massiPence, 4125);
+  assert.equal(monday.staffPence, 11000);
+  assert.equal(monday.profitPence, -34750);
   assert.equal(thursday.rentPence, 19000);
-  assert.equal(thursday.staffPence, 6250);
-  assert.equal(thursday.profitPence, -25250);
+  assert.equal(thursday.primaryStaffPence, 6250);
+  assert.equal(thursday.massiPence, 3750);
+  assert.equal(thursday.staffPence, 10000);
+  assert.equal(thursday.profitPence, -29000);
 });
 
 test('assigned children only are counted and archived or incomplete records are excluded', () => {
@@ -39,8 +43,8 @@ test('assigned children only are counted and archived or incomplete records are 
   const result = calculateLessonFinancials(buildLessonClasses(children).classes, { b: { lessonType: '1:1' } });
   assert.equal(result[0].children, 1);
   assert.equal(result[1].children, 1);
-  assert.equal(result[0].profitPence, 1350 - 30625);
-  assert.equal(result[1].profitPence, 4000 - 25250);
+  assert.equal(result[0].profitPence, 1350 - 34750);
+  assert.equal(result[1].profitPence, 4000 - 29000);
   children.push(swimmer('new'));
   assert.equal(calculateLessonFinancials(buildLessonClasses(children).classes)[0].children, 2);
 });
@@ -50,7 +54,7 @@ test('owner lessons add revenue without adding owner wages, and duplicate childr
   const { classes } = buildLessonClasses([child]);
   const [, thursday] = calculateLessonFinancials([...classes, ...classes]);
   assert.equal(thursday.revenuePence, 1350);
-  assert.equal(thursday.staffPence, 6250);
+  assert.equal(thursday.staffPence, 10000);
   assert.equal(thursday.children, 1);
 });
 
