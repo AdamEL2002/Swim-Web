@@ -3778,6 +3778,32 @@ footer {
 .portal-admin-row strong {
   color: var(--navy);
 }
+.portal-admin-row .portal-swimmer-name-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.portal-swimmer-name-row strong {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.portal-copy-name {
+  flex: 0 0 92px;
+  min-height: 30px;
+  padding: 4px 8px;
+  border: 1px solid #9db4bd;
+  border-radius: 5px;
+  background: var(--white);
+  color: var(--navy);
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+.portal-copy-name:hover,
+.portal-copy-name:focus-visible {
+  background: #dff4f7;
+  border-color: var(--navy);
+}
 .portal-admin-row span {
   color: #5d7081;
   font-size: 0.84rem;

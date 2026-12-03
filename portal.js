@@ -958,7 +958,14 @@ const loadAdminData = async () => {
     const day = normalizedChoice(swimmer.lessonDay, lessonDays);
     const instructor = normalizedChoice(swimmer.instructor, instructors);
     return `<article class="portal-admin-row" data-name="${escapeHtml(swimmer.name)}" data-day="${escapeHtml(day)}" data-instructor="${escapeHtml(instructor)}" data-search="${escapeHtml(`${swimmer.name || ''} ${swimmer.stage || ''} ${day} ${instructor}`)}">
-      <div><strong>${escapeHtml(swimmer.name)}</strong><span>${escapeHtml(swimmer.stage)} · ${escapeHtml(day || 'Day not set')}${swimmer.lessonTime ? ` &middot; ${escapeHtml(formatLessonTime(swimmer.lessonTime))}` : ''}</span><span>${escapeHtml(instructor || 'Instructor not set')}</span></div>
+      <div>
+        <div class="portal-swimmer-name-row">
+          <strong>${escapeHtml(swimmer.name)}</strong>
+          <button class="portal-copy-name" type="button" data-copy-name="${escapeHtml(swimmer.name || '')}" aria-label="Copy ${escapeHtml(swimmer.name)}'s name" aria-live="polite" ${swimmer.name ? '' : 'disabled'}>Copy name</button>
+        </div>
+        <span>${escapeHtml(swimmer.stage)} · ${escapeHtml(day || 'Day not set')}${swimmer.lessonTime ? ` &middot; ${escapeHtml(formatLessonTime(swimmer.lessonTime))}` : ''}</span>
+        <span>${escapeHtml(instructor || 'Instructor not set')}</span>
+      </div>
       <div class="portal-admin-row-actions">
         <button class="portal-preview-button" type="button" data-preview-parent="${escapeHtml(parentUid)}" ${parentUid ? '' : 'disabled'}>Preview parent view</button>
         <button class="portal-edit-button" type="button" data-edit-swimmer="${escapeHtml(swimmerDoc.id)}">Edit progress</button>
@@ -968,6 +975,25 @@ const loadAdminData = async () => {
   }).join('');
   document.getElementById('noAdminSwimmers').hidden = activeSwimmerDocs.length > 0;
   filterSwimmers();
+
+  list.querySelectorAll('[data-copy-name]').forEach(button => {
+    button.addEventListener('click', async () => {
+      button.disabled = true;
+      try {
+        await navigator.clipboard.writeText(button.dataset.copyName);
+        button.textContent = 'Copied!';
+        button.setAttribute('aria-label', 'Name copied');
+        window.setTimeout(() => {
+          button.textContent = 'Copy name';
+          button.setAttribute('aria-label', `Copy ${button.dataset.copyName}'s name`);
+          button.disabled = false;
+        }, 1800);
+      } catch (error) {
+        button.disabled = false;
+        showNotice('The name could not be copied automatically. Select the swimmer\'s name and copy it manually.', 'error');
+      }
+    });
+  });
 
   list.querySelectorAll('[data-preview-parent]').forEach(button => {
     button.addEventListener('click', async () => {
