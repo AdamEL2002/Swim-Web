@@ -131,8 +131,23 @@
               <h3 id="parentAccountsTitle">Parent Accounts</h3>
               <p>View login emails, send password resets, or deactivate accounts that are no longer needed.</p>
             </div>
-            <div>
+            <div class="portal-parent-email-tools">
+              <div class="portal-form-row">
+                <label class="portal-search">Email by day
+                  <select id="emailDayFilter">
+                    <option value="">All days</option>
+                    <option>Monday</option>
+                    <option>Thursday</option>
+                  </select>
+                </label>
+                <label class="portal-search">Email by class
+                  <select id="emailClassFilter">
+                    <option value="">All classes</option>
+                  </select>
+                </label>
+              </div>
               <button id="copyParentEmailsBtn" class="btn portal-admin-back" type="button" disabled>Copy All Parent Emails</button>
+              <p id="emailRecipientCount" role="status" aria-live="polite"></p>
               <p id="copyParentEmailsStatus" role="status" aria-live="polite"></p>
               <label id="parentEmailsFallback" class="portal-search" hidden>Parent email addresses
                 <textarea id="parentEmailsText" rows="4" readonly></textarea>
@@ -349,6 +364,6 @@
     <a href="mailto:barnetpremierswim@gmail.com">Need help?</a>
   </footer>
 
-  <script type="module" src="portal.js?v=20261203-1"></script>
+  <script type="module" src="portal.js?v=20261207-1"></script>
 </body>
 </html>

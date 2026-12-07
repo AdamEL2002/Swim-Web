@@ -25,6 +25,7 @@ import {
 import { firebaseConfig } from './firebase-config.js';
 import { buildLessonClasses, formatLessonTime, lessonTimesForDay, normalizeLessonTime } from './class-schedule.js?v=20261130-1';
 import { calculateLessonFinancials, lessonTypes } from './lesson-financials.js?v=20261130-3';
+import { getParentEmailRecipients } from './parent-email-recipients.js?v=20261207-1';
 import {
   stageOutcomeId,
   swimEnglandDucklingSource,
@@ -64,6 +65,7 @@ let activeStageProgress = {};
 let activeStageCompletions = {};
 let pendingSignOutNotice = '';
 let activeParentEmails = [];
+let emailParents = [];
 let adminSwimmers = [];
 let swimmerFinance = {};
 let financeReady = false;
@@ -73,16 +75,57 @@ const copyParentEmailsBtn = document.getElementById('copyParentEmailsBtn');
 const copyParentEmailsStatus = document.getElementById('copyParentEmailsStatus');
 const parentEmailsFallback = document.getElementById('parentEmailsFallback');
 const parentEmailsText = document.getElementById('parentEmailsText');
+const emailDayFilter = document.getElementById('emailDayFilter');
+const emailClassFilter = document.getElementById('emailClassFilter');
+
+const updateEmailRecipients = () => {
+  const selectedClass = emailClassFilter.value;
+  const { classes } = buildLessonClasses(adminSwimmers);
+  emailClassFilter.replaceChildren(new Option('All classes', ''));
+  classes.filter(group => !emailDayFilter.value || group.day === emailDayFilter.value).forEach(group => {
+    emailClassFilter.add(new Option(
+      `${group.day} ${formatLessonTime(group.time)} - ${group.instructor}`,
+      JSON.stringify([group.day, group.time, group.instructor])
+    ));
+  });
+  if (Array.from(emailClassFilter.options).some(option => option.value === selectedClass)) {
+    emailClassFilter.value = selectedClass;
+  } else if (selectedClass) {
+    const unavailable = new Option('Selected class is no longer available', selectedClass);
+    unavailable.disabled = true;
+    emailClassFilter.add(unavailable);
+    emailClassFilter.value = selectedClass;
+  }
+  activeParentEmails = getParentEmailRecipients(emailParents, adminSwimmers, {
+    day: emailDayFilter.value, classKey: emailClassFilter.value
+  });
+  copyParentEmailsBtn.disabled = !activeParentEmails.length;
+  copyParentEmailsBtn.textContent = emailDayFilter.value || emailClassFilter.value
+    ? 'Copy Filtered Parent Emails' : 'Copy All Parent Emails';
+  document.getElementById('emailRecipientCount').textContent = activeParentEmails.length
+    ? `${activeParentEmails.length} parent email address${activeParentEmails.length === 1 ? '' : 'es'}`
+    : 'No parent emails match this selection.';
+  copyParentEmailsStatus.textContent = '';
+  parentEmailsFallback.hidden = true;
+  parentEmailsText.value = '';
+};
+
+emailDayFilter.addEventListener('change', () => {
+  emailClassFilter.value = '';
+  updateEmailRecipients();
+});
+emailClassFilter.addEventListener('change', updateEmailRecipients);
 
 copyParentEmailsBtn.addEventListener('click', async () => {
   if (!activeParentEmails.length) return;
-  const emails = activeParentEmails.join(', ');
+  const copiedEmails = [...activeParentEmails];
+  const emails = copiedEmails.join(', ');
   copyParentEmailsBtn.disabled = true;
   try {
     await navigator.clipboard.writeText(emails);
     parentEmailsFallback.hidden = true;
     parentEmailsText.value = '';
-    copyParentEmailsStatus.textContent = `${activeParentEmails.length} parent email address${activeParentEmails.length === 1 ? '' : 'es'} copied. Paste into Gmail's BCC field.`;
+    copyParentEmailsStatus.textContent = `${copiedEmails.length} parent email address${copiedEmails.length === 1 ? '' : 'es'} copied. Paste into Gmail's BCC field.`;
   } catch (error) {
     parentEmailsText.value = emails;
     parentEmailsFallback.hidden = false;
@@ -460,6 +503,7 @@ const watchFinancialData = () => {
     scheduleReady = true;
     renderClasses();
     renderFinancials();
+    updateEmailRecipients();
   }, () => { scheduleReady = false; renderFinancials(); });
   stopFinancialUpdates = () => { stopFinance(); stopSwimmers(); };
 };
@@ -859,13 +903,8 @@ const loadAdminData = async () => {
   renderClasses();
   scheduleReady = true;
   await loadFinancialData();
-  activeParentEmails = [...new Set(activeParentDocs
-    .map(parent => String(parent.data().email || '').trim().toLowerCase())
-    .filter(Boolean))];
-  copyParentEmailsBtn.disabled = !activeParentEmails.length;
-  copyParentEmailsStatus.textContent = activeParentEmails.length ? '' : 'No active parent email addresses to copy.';
-  parentEmailsFallback.hidden = true;
-  parentEmailsText.value = '';
+  emailParents = activeParentDocs.map(parent => ({ ...parent.data(), id: parent.id }));
+  updateEmailRecipients();
   document.getElementById('adminParentCount').textContent = `${usersSnapshot.size} parent account${usersSnapshot.size === 1 ? '' : 's'}`;
   document.getElementById('adminSwimmerCount').textContent = `${activeSwimmerDocs.length} active swimmer${activeSwimmerDocs.length === 1 ? '' : 's'}`;
 
@@ -1162,6 +1201,10 @@ onAuthStateChanged(auth, async user => {
   document.getElementById('classList').replaceChildren();
   document.getElementById('unassignedSwimmers').replaceChildren();
   activeParentEmails = [];
+  emailParents = [];
+  emailDayFilter.value = '';
+  emailClassFilter.replaceChildren(new Option('All classes', ''));
+  document.getElementById('emailRecipientCount').textContent = '';
   copyParentEmailsBtn.disabled = true;
   copyParentEmailsStatus.textContent = '';
   parentEmailsFallback.hidden = true;
