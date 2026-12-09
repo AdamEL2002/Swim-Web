@@ -620,21 +620,14 @@ const stageChecklistMarkup = data => {
     </section>`;
 };
 
-const passedAssessmentMarkup = (completion, collapsible = false) => {
+const passedAssessmentMarkup = completion => {
   const requirements = `<ul class="portal-assessment-requirements">
     ${getStageOutcomes(completion.stage).map(outcome => `<li><p>${escapeHtml(outcome)}</p><span>Pass</span></li>`).join('')}
   </ul>`;
-  if (collapsible) return `<details class="portal-assessment-history-item">
+  return `<details class="portal-assessment-history-item">
     <summary><strong>${escapeHtml(completion.stage)}</strong><time>Passed on ${escapeHtml(formatPassedDate(completion.passedAt))}</time></summary>
     ${requirements}
   </details>`;
-  return `<article>
-    <div class="portal-passed-award-head">
-      <strong>${escapeHtml(completion.stage)}</strong>
-      <time>Passed on ${escapeHtml(formatPassedDate(completion.passedAt))}</time>
-    </div>
-    ${requirements}
-  </article>`;
 };
 
 const swimmerCardMarkup = data => {
@@ -661,24 +654,19 @@ const swimmerCardMarkup = data => {
       </div>
       <div class="portal-swimmer-view-options ${passedAssessments.length ? '' : 'has-one-option'}">
         ${passedAssessments.length ? `<div class="portal-swimmer-view-item">
-          <button class="portal-swimmer-view-button" type="button" data-swimmer-view="assessments" aria-expanded="false">
-            <span>${escapeHtml(data.name)} has passed ${escapeHtml(passedAssessments[0].stage)}</span>
-            <small>Passed on ${escapeHtml(formatPassedDate(passedAssessments[0].passedAt))}</small>
+          <button class="portal-swimmer-view-button" type="button" data-swimmer-view="history" aria-expanded="false">
+            <span>Assessment History</span>
+            <small>${passedAssessments.length} passed assessment${passedAssessments.length === 1 ? '' : 's'}</small>
             <b aria-hidden="true">+</b>
           </button>
-          <section class="portal-assessment-results portal-swimmer-view-panel" data-swimmer-panel="assessments" hidden>
-            <div class="portal-assessment-celebration">
-              <p class="portal-eyebrow">Assessment results</p>
-              <h3>Congratulations, ${escapeHtml(data.name)}!</h3>
-              <p>They have passed ${escapeHtml(passedAssessments[0].stage)}.</p>
-            </div>
+          <section class="portal-assessment-results portal-swimmer-view-panel" data-swimmer-panel="history" hidden>
             <div class="portal-passed-awards">
-              ${passedAssessmentMarkup(passedAssessments[0])}
+              ${[...passedAssessments].reverse().map(passedAssessmentMarkup).join('')}
             </div>
           </section>
         </div>` : ''}
         <div class="portal-swimmer-view-item">
-          <button class="portal-swimmer-view-button" type="button" data-swimmer-view="progress" aria-expanded="false">
+          <button class="portal-swimmer-view-button portal-swimmer-view-button--progress" type="button" data-swimmer-view="progress" aria-expanded="false">
             <span>${escapeHtml(data.stage)} Progress</span>
             <small>${escapeHtml(data.stage)} &middot; ${progress}%</small>
             <b aria-hidden="true">+</b>
@@ -691,18 +679,6 @@ const swimmerCardMarkup = data => {
             ${stageChecklistMarkup(data)}
           </div>
         </div>
-        ${passedAssessments.length > 1 ? `<div class="portal-swimmer-view-item">
-          <button class="portal-swimmer-view-button" type="button" data-swimmer-view="history" aria-expanded="false">
-            <span>Assessment History</span>
-            <small>${passedAssessments.length} passed assessments</small>
-            <b aria-hidden="true">+</b>
-          </button>
-          <section class="portal-assessment-results portal-swimmer-view-panel" data-swimmer-panel="history" hidden>
-            <div class="portal-passed-awards">
-              ${[...passedAssessments].reverse().map(completion => passedAssessmentMarkup(completion, true)).join('')}
-            </div>
-          </section>
-        </div>` : ''}
       </div>
       ${instructorUpdate}
     </article>`;

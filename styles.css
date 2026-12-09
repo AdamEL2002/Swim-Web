@@ -2983,6 +2983,13 @@ footer {
   font-size: 0.86rem;
   font-weight: 700;
 }
+.portal-swimmer-view-button--progress {
+  min-height: 122px;
+  padding: 26px 22px;
+}
+.portal-swimmer-view-button--progress span {
+  font-size: 1.25rem;
+}
 .portal-swimmer-view-button b {
   grid-column: 2;
   grid-row: 1 / span 2;
