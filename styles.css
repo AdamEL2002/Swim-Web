@@ -3151,7 +3151,8 @@ footer {
   display: grid;
   gap: 10px;
 }
-.portal-passed-awards article {
+.portal-passed-awards article,
+.portal-assessment-history-item {
   padding: 14px 16px;
   border: 1px solid #b9d9c7;
   border-radius: 7px;
@@ -3175,6 +3176,23 @@ footer {
 }
 .portal-passed-awards time {
   white-space: nowrap;
+}
+.portal-assessment-history-item summary {
+  cursor: pointer;
+  color: #1f5139;
+  overflow-wrap: anywhere;
+}
+.portal-assessment-history-item summary:focus-visible {
+  outline: 2px solid #258da1;
+  outline-offset: 4px;
+}
+.portal-assessment-history-item time {
+  display: block;
+  margin-top: 4px;
+  white-space: normal;
+}
+.portal-assessment-history-item .portal-assessment-requirements {
+  margin-top: 16px;
 }
 .portal-assessment-requirements {
   display: grid;

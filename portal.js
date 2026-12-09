@@ -562,18 +562,18 @@ const getPassedAssessments = data => {
     .map(([stage, completion]) => ({ stage, ...completion }));
   if (isStagePassed(data.stage, data.stageProgress)) {
     const currentCompletion = completions.find(completion => completion.stage === data.stage);
-    return [currentCompletion || {
+    if (!currentCompletion) completions.push({
       stage: data.stage,
       passedAt: data.updatedAt,
       ratings: { ...getStageRatings(data.stageProgress, data.stage) }
-    }];
+    });
   }
   const passedAtTime = completion => {
     const value = completion.passedAt;
     const date = value?.toDate?.() || (value instanceof Date ? value : value ? new Date(value) : null);
     return date && !Number.isNaN(date.getTime()) ? date.getTime() : 0;
   };
-  return completions.sort((a, b) => passedAtTime(b) - passedAtTime(a)).slice(0, 1);
+  return completions.sort((a, b) => passedAtTime(b) - passedAtTime(a));
 };
 
 const getNextStage = stage => {
@@ -620,6 +620,23 @@ const stageChecklistMarkup = data => {
     </section>`;
 };
 
+const passedAssessmentMarkup = (completion, collapsible = false) => {
+  const requirements = `<ul class="portal-assessment-requirements">
+    ${getStageOutcomes(completion.stage).map(outcome => `<li><p>${escapeHtml(outcome)}</p><span>Pass</span></li>`).join('')}
+  </ul>`;
+  if (collapsible) return `<details class="portal-assessment-history-item">
+    <summary><strong>${escapeHtml(completion.stage)}</strong><time>Passed on ${escapeHtml(formatPassedDate(completion.passedAt))}</time></summary>
+    ${requirements}
+  </details>`;
+  return `<article>
+    <div class="portal-passed-award-head">
+      <strong>${escapeHtml(completion.stage)}</strong>
+      <time>Passed on ${escapeHtml(formatPassedDate(completion.passedAt))}</time>
+    </div>
+    ${requirements}
+  </article>`;
+};
+
 const swimmerCardMarkup = data => {
   const calculatedProgress = calculateStageProgress(data.stage, data.stageProgress);
   const progress = calculatedProgress ?? Math.max(0, Math.min(100, Number(data.progress) || 0));
@@ -645,8 +662,8 @@ const swimmerCardMarkup = data => {
       <div class="portal-swimmer-view-options ${passedAssessments.length ? '' : 'has-one-option'}">
         ${passedAssessments.length ? `<div class="portal-swimmer-view-item">
           <button class="portal-swimmer-view-button" type="button" data-swimmer-view="assessments" aria-expanded="false">
-            <span>First Half-Term Assessment Results</span>
-            <small>${escapeHtml(passedAssessments[0].stage)} passed</small>
+            <span>${escapeHtml(data.name)} has passed ${escapeHtml(passedAssessments[0].stage)}</span>
+            <small>Passed on ${escapeHtml(formatPassedDate(passedAssessments[0].passedAt))}</small>
             <b aria-hidden="true">+</b>
           </button>
           <section class="portal-assessment-results portal-swimmer-view-panel" data-swimmer-panel="assessments" hidden>
@@ -656,21 +673,13 @@ const swimmerCardMarkup = data => {
               <p>They have passed ${escapeHtml(passedAssessments[0].stage)}.</p>
             </div>
             <div class="portal-passed-awards">
-              ${passedAssessments.map(completion => `<article>
-                <div class="portal-passed-award-head">
-                  <strong>${escapeHtml(completion.stage)}</strong>
-                  <time>Passed on ${escapeHtml(formatPassedDate(completion.passedAt))}</time>
-                </div>
-                <ul class="portal-assessment-requirements">
-                  ${getStageOutcomes(completion.stage).map(outcome => `<li><p>${escapeHtml(outcome)}</p><span>Pass</span></li>`).join('')}
-                </ul>
-              </article>`).join('')}
+              ${passedAssessmentMarkup(passedAssessments[0])}
             </div>
           </section>
         </div>` : ''}
         <div class="portal-swimmer-view-item">
           <button class="portal-swimmer-view-button" type="button" data-swimmer-view="progress" aria-expanded="false">
-            <span>Progress Towards the Next Stage</span>
+            <span>${escapeHtml(data.stage)} Progress</span>
             <small>${escapeHtml(data.stage)} &middot; ${progress}%</small>
             <b aria-hidden="true">+</b>
           </button>
@@ -682,6 +691,18 @@ const swimmerCardMarkup = data => {
             ${stageChecklistMarkup(data)}
           </div>
         </div>
+        ${passedAssessments.length > 1 ? `<div class="portal-swimmer-view-item">
+          <button class="portal-swimmer-view-button" type="button" data-swimmer-view="history" aria-expanded="false">
+            <span>Assessment History</span>
+            <small>${passedAssessments.length} passed assessments</small>
+            <b aria-hidden="true">+</b>
+          </button>
+          <section class="portal-assessment-results portal-swimmer-view-panel" data-swimmer-panel="history" hidden>
+            <div class="portal-passed-awards">
+              ${[...passedAssessments].reverse().map(completion => passedAssessmentMarkup(completion, true)).join('')}
+            </div>
+          </section>
+        </div>` : ''}
       </div>
       ${instructorUpdate}
     </article>`;
