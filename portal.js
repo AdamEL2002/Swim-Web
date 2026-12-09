@@ -654,7 +654,7 @@ const swimmerCardMarkup = data => {
       </div>
       <div class="portal-swimmer-view-options ${passedAssessments.length ? '' : 'has-one-option'}">
         ${passedAssessments.length ? `<div class="portal-swimmer-view-item">
-          <button class="portal-swimmer-view-button" type="button" data-swimmer-view="history" aria-expanded="false">
+          <button class="portal-swimmer-view-button portal-swimmer-view-button--history" type="button" data-swimmer-view="history" aria-expanded="false">
             <span>Assessment History</span>
             <small>${passedAssessments.length} passed assessment${passedAssessments.length === 1 ? '' : 's'}</small>
             <b aria-hidden="true">+</b>
