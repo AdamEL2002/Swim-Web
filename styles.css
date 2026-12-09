@@ -327,8 +327,8 @@ nav {
   z-index: 0;
 }
 .section::before {
-  opacity: 0.54;
-  filter: saturate(1.45) brightness(0.84) contrast(1.16);
+  opacity: 0.5;
+  filter: sepia(0.7) saturate(2.1) hue-rotate(155deg) brightness(0.96) contrast(1.08);
   background:
     url("images/bubble.png") left -18px top 12% / 72px 72px no-repeat,
     url("images/bubble.png") right -24px top 18% / 92px 92px no-repeat,
@@ -338,14 +338,20 @@ nav {
     url("images/bubble.png") right -16px bottom 20% / 64px 64px no-repeat;
 }
 .section::after {
-  opacity: 0.48;
-  filter: saturate(1.45) brightness(0.84) contrast(1.16);
+  opacity: 0.44;
+  filter: sepia(0.7) saturate(2.1) hue-rotate(285deg) brightness(0.96) contrast(1.08);
   background:
     url("images/bubble.png") left 8% top 30% / 46px 46px no-repeat,
     url("images/bubble.png") right 8% top 52% / 52px 52px no-repeat,
     url("images/bubble.png") left 26% bottom 24px / 42px 42px no-repeat,
     url("images/bubble.png") right 30% bottom 18px / 50px 50px no-repeat,
     url("images/bubble.png") right 12% bottom 8% / 40px 40px no-repeat;
+}
+.section:not(.section--dark):nth-of-type(even)::before {
+  filter: sepia(0.7) saturate(2.1) hue-rotate(215deg) brightness(0.96) contrast(1.08);
+}
+.section:not(.section--dark):nth-of-type(even)::after {
+  filter: sepia(0.7) saturate(2.1) hue-rotate(125deg) brightness(0.96) contrast(1.08);
 }
 .section-inner {
   position: relative;
@@ -1009,9 +1015,9 @@ nav {
 }
 .timetable-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 24px;
-  max-width: 960px;
+  max-width: 1120px;
   margin: 0 auto;
 }
 .timetable-day {
@@ -1040,10 +1046,10 @@ nav {
 }
 .time-card {
   background: var(--white);
-  border-radius: var(--radius);
+  border-radius: 8px;
   display: block;
   flex: 1;
-  padding: 30px 28px;
+  padding: 26px 22px;
   text-align: center;
   box-shadow: var(--shadow);
   color: inherit;
@@ -1052,6 +1058,32 @@ nav {
 .time-card:hover {
   transform: translateY(-4px);
   box-shadow: var(--shadow-lg);
+}
+.time-card-days {
+  margin: 14px 0 6px;
+  color: var(--navy);
+  font-weight: 800;
+}
+.time-card-schedule {
+  padding: 14px 0;
+  border-bottom: 1px solid #d8e3e8;
+  color: var(--navy);
+  font-size: 0.9rem;
+}
+.time-card-schedule h4 {
+  margin-bottom: 8px;
+  color: var(--blue);
+  font-size: 0.94rem;
+  line-height: 1.4;
+}
+.time-card-schedule p + p {
+  margin-top: 12px;
+}
+.time-card-availability {
+  margin-top: 18px;
+  color: var(--navy);
+  font-size: 0.9rem;
+  font-weight: 700;
 }
 .time-card-icon {
   color: var(--blue);
