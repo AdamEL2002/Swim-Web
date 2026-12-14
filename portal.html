@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=20261214-1" />
+  <link rel="stylesheet" href="styles.css?v=20261214-2" />
 </head>
 <body class="portal-page">
   <header class="portal-topbar">
@@ -180,17 +180,18 @@
                 <h3 id="swimmerFormTitle">Add swimmer</h3>
                 <button id="backToSwimmersBtn" class="btn portal-admin-back" type="button">&larr; Back to swimmers</button>
               </div>
+              <p id="swimmerEditorNotice" class="portal-notice portal-notice--error" role="alert" hidden></p>
               <input type="hidden" name="swimmerId" />
-              <label>Swimmer's name
+              <label data-editor-mode="details">Swimmer's name
                 <input type="text" name="name" required />
               </label>
-              <label>Parent account
+              <label data-editor-mode="details">Parent account
                 <select name="parentUid" required>
                   <option value="">Select a parent account</option>
                 </select>
               </label>
               <div class="portal-form-row">
-                <label>Current level or stage
+                <label data-editor-mode="progress">Current level or stage
                   <select name="stage" required>
                     <option value="">Select a level</option>
                     <optgroup label="Duckling Awards">
@@ -210,7 +211,7 @@
                     </optgroup>
                   </select>
                 </label>
-                <label>Instructor
+                <label data-editor-mode="details">Instructor
                   <select name="instructor" required>
                     <option value="">Select an instructor</option>
                     <option>Vahid</option>
@@ -220,19 +221,19 @@
                   </select>
                 </label>
               </div>
-              <label>Lesson day
+              <label data-editor-mode="details">Lesson day
                 <select name="lessonDay" required>
                   <option value="">Select a day</option>
                   <option>Monday</option>
                   <option>Thursday</option>
                 </select>
               </label>
-              <label>Lesson start time
+              <label data-editor-mode="details">Lesson start time
                 <select name="lessonTime">
                   <option value="">Not assigned</option>
                 </select>
               </label>
-              <label>Lesson type (admin only)
+              <label data-editor-mode="details">Lesson type (admin only)
                 <select name="lessonType" disabled>
                   <option value="group">Group lesson - £13.50 per child</option>
                   <option value="2:1">2:1 lesson - £25 per child</option>
@@ -240,7 +241,7 @@
                 </select>
               </label>
               <p id="lessonFinanceNotice" class="portal-form-help" hidden>Lesson types are unavailable until the updated Firestore rules have been published.</p>
-              <fieldset class="portal-stage-editor" id="stageChecklistEditor" hidden>
+              <fieldset class="portal-stage-editor" id="stageChecklistEditor" data-editor-mode="progress" hidden>
                 <legend>Swim England requirements</legend>
                 <div class="portal-stage-editor-head">
                   <p>Choose the swimmer's current level for each skill.</p>
@@ -249,7 +250,7 @@
                 <p id="stageChecklistGuidance" class="portal-stage-guidance" hidden></p>
                 <div id="stageChecklistItems" class="portal-stage-checks"></div>
               </fieldset>
-              <label>Latest instructor update
+              <label data-editor-mode="progress">Latest instructor update
                 <textarea name="latestNote" rows="4" required></textarea>
               </label>
               <div class="portal-editor-actions">
@@ -351,6 +352,9 @@
     </section>
   </main>
 
+  <dialog id="swimmerEditorDialog" class="portal-editor-dialog" aria-labelledby="swimmerFormTitle"></dialog>
+  <p id="swimmerSaveStatus" class="portal-save-status" role="status" aria-live="polite" hidden></p>
+
   <dialog id="swimmerPreviewDialog" class="portal-preview-dialog" aria-labelledby="swimmerPreviewTitle">
     <div class="portal-preview-header">
       <div>
@@ -367,6 +371,6 @@
     <a href="mailto:barnetpremierswim@gmail.com">Need help?</a>
   </footer>
 
-  <script type="module" src="portal.js?v=20261214-1"></script>
+  <script type="module" src="portal.js?v=20261214-2"></script>
 </body>
 </html>

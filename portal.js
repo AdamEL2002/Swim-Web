@@ -52,6 +52,17 @@ const swimmersAdminView = document.getElementById('swimmersAdminView');
 const classesAdminView = document.getElementById('classesAdminView');
 const financialsAdminView = document.getElementById('financialsAdminView');
 const swimmerForm = document.getElementById('swimmerForm');
+const swimmerFormHome = swimmerForm.parentElement;
+const swimmerEditorDialog = document.getElementById('swimmerEditorDialog');
+const swimmerEditorNotice = document.getElementById('swimmerEditorNotice');
+const swimmerSaveStatus = document.getElementById('swimmerSaveStatus');
+let editorMode = 'new';
+let editorReturnView = 'swimmers';
+let editorReturnScroll = 0;
+let editingSwimmerData = null;
+let savingSwimmer = false;
+let openingSwimmer = false;
+let saveStatusTimer;
 const stageChecklistEditor = document.getElementById('stageChecklistEditor');
 const stageChecklistItems = document.getElementById('stageChecklistItems');
 const stageChecklistCount = document.getElementById('stageChecklistCount');
@@ -359,13 +370,54 @@ const escapeHtml = value => String(value ?? '')
   .replaceAll('"', '&quot;')
   .replaceAll("'", '&#039;');
 
-const openSwimmerEditor = async id => {
+const configureSwimmerEditor = mode => {
+  editorMode = mode;
+  swimmerForm.querySelectorAll('[data-editor-mode]').forEach(section => {
+    const visible = mode === 'new' || section.dataset.editorMode === mode;
+    section.hidden = !visible || (section === stageChecklistEditor && !stageChecklistEditor.dataset.stage);
+    section.querySelectorAll('input, select, textarea').forEach(control => {
+      control.disabled = !visible || (control.name === 'lessonType' && !financeReady);
+    });
+  });
+  document.getElementById('lessonFinanceNotice').hidden = mode === 'progress' || financeReady;
+  document.getElementById('backToSwimmersBtn').textContent = mode === 'progress' ? 'Close'
+    : editorReturnView === 'classes' ? 'Back to lessons' : 'Back to swimmers';
+  swimmerForm.querySelector('[type="submit"]').textContent = mode === 'details' ? 'Save details' : mode === 'new' ? 'Add swimmer' : 'Save progress';
+  swimmerEditorNotice.hidden = true;
+};
+
+const resetSwimmerEditor = () => {
+  swimmerForm.hidden = true;
+  swimmerFormHome.prepend(swimmerForm);
+  swimmerForm.reset();
+  activeStageProgress = {};
+  activeStageCompletions = {};
+  editingSwimmerData = null;
+  renderStageEditor('');
+  swimmerEditorNotice.hidden = true;
+};
+
+const showSwimmerSaved = message => {
+  window.clearTimeout(saveStatusTimer);
+  swimmerSaveStatus.textContent = message;
+  swimmerSaveStatus.hidden = false;
+  saveStatusTimer = window.setTimeout(() => { swimmerSaveStatus.hidden = true; }, 4500);
+};
+
+const openSwimmerEditor = async (id, mode = 'progress') => {
+  if (openingSwimmer || savingSwimmer || swimmerEditorDialog.open) return;
+  openingSwimmer = true;
+  editorReturnView = classesAdminView.hidden ? 'swimmers' : 'classes';
+  editorReturnScroll = window.scrollY;
+  const editorUserId = auth.currentUser?.uid;
   try {
     const swimmerDoc = await getDoc(doc(db, 'swimmers', id));
+    if (!editorUserId || auth.currentUser?.uid !== editorUserId) return;
     if (!swimmerDoc.exists()) throw new Error('Swimmer not found');
     const swimmer = swimmerDoc.data();
-    showAdminView('swimmers');
+    if (mode === 'details') showAdminView('swimmers');
     swimmerForm.reset();
+    editingSwimmerData = swimmer;
     swimmerForm.elements.swimmerId.value = swimmerDoc.id;
     swimmerForm.elements.name.value = swimmer.name || '';
     swimmerForm.elements.parentUid.value = swimmer.parentIds?.[0] || '';
@@ -379,11 +431,19 @@ const openSwimmerEditor = async id => {
     swimmerForm.elements.lessonType.value = financeReady ? (Object.hasOwn(lessonTypes, savedType) ? savedType : 'group') : '';
     renderStageEditor(swimmer.stage || '');
     swimmerForm.elements.latestNote.value = swimmer.latestNote || '';
-    document.getElementById('swimmerFormTitle').textContent = `Update ${swimmer.name}`;
+    document.getElementById('swimmerFormTitle').textContent = mode === 'progress' ? `Progress: ${swimmer.name}` : `Update details: ${swimmer.name}`;
+    configureSwimmerEditor(mode);
     swimmerForm.hidden = false;
-    swimmerForm.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    if (mode === 'progress') {
+      swimmerEditorDialog.append(swimmerForm);
+      swimmerEditorDialog.showModal();
+    } else {
+      swimmerForm.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
   } catch (error) {
     showNotice('The swimmer could not be opened. Please refresh and try again.', 'error');
+  } finally {
+    openingSwimmer = false;
   }
 };
 
@@ -394,7 +454,10 @@ const renderClasses = () => {
   const filtered = classes.filter(group => (!day || group.day === day) && (!instructor || group.instructor === instructor));
   const swimmerRow = (swimmer, unassigned = false) => `<li class="portal-class-swimmer">
     <div><strong>${escapeHtml(swimmer.name)}</strong><span>${escapeHtml(swimmer.stage || '')}${unassigned ? ` &middot; ${escapeHtml(swimmer.lessonDay || 'Day not assigned')} &middot; ${escapeHtml(swimmer.instructor || 'Instructor not assigned')} &middot; ${escapeHtml(formatLessonTime(swimmer.lessonTime))}` : ''}</span></div>
-    <button class="portal-edit-button" type="button" data-class-edit="${escapeHtml(swimmer.id)}">${unassigned ? 'Set lesson details' : 'Edit progress'}</button>
+    <span class="portal-class-actions">
+      ${!unassigned ? `<button class="portal-edit-button" type="button" data-class-edit="${escapeHtml(swimmer.id)}" data-class-action="progress">Edit progress</button>` : ''}
+      <button class="portal-preview-button" type="button" data-class-edit="${escapeHtml(swimmer.id)}" data-class-action="details">${unassigned ? 'Set lesson details' : 'Update details'}</button>
+    </span>
   </li>`;
   document.getElementById('classList').innerHTML = lessonDays
     .filter(lessonDay => !day || lessonDay === day)
@@ -435,12 +498,12 @@ const renderFinancials = () => {
   const notice = document.getElementById('financialsNotice');
   const summary = document.getElementById('financialsSummary');
   const days = document.getElementById('financialsDays');
-  swimmerForm.elements.lessonType.disabled = !financeReady;
+  swimmerForm.elements.lessonType.disabled = !financeReady || editorMode === 'progress';
   if (financeReady && !swimmerForm.elements.lessonType.value) {
     const type = swimmerFinance[swimmerForm.elements.swimmerId.value]?.lessonType;
     swimmerForm.elements.lessonType.value = Object.hasOwn(lessonTypes, type) ? type : 'group';
   }
-  document.getElementById('lessonFinanceNotice').hidden = financeReady;
+  document.getElementById('lessonFinanceNotice').hidden = financeReady || editorMode === 'progress';
   if (!financeReady || !scheduleReady) {
     summary.replaceChildren();
     days.replaceChildren();
@@ -513,7 +576,7 @@ const watchFinancialData = () => {
 });
 classesAdminView.addEventListener('click', event => {
   const button = event.target.closest('[data-class-edit]');
-  if (button) openSwimmerEditor(button.dataset.classEdit);
+  if (button) openSwimmerEditor(button.dataset.classEdit, button.dataset.classAction);
 });
 
 const getStageOutcomes = stage => swimEnglandStages[stage] || [];
@@ -1005,6 +1068,7 @@ const loadAdminData = async () => {
       <div class="portal-admin-row-actions">
         <button class="portal-preview-button" type="button" data-preview-parent="${escapeHtml(parentUid)}" ${parentUid ? '' : 'disabled'}>Preview parent view</button>
         <button class="portal-edit-button" type="button" data-edit-swimmer="${escapeHtml(swimmerDoc.id)}">Edit progress</button>
+        <button class="portal-preview-button" type="button" data-update-swimmer="${escapeHtml(swimmerDoc.id)}">Update details</button>
         <button class="portal-remove-button" type="button" data-remove-swimmer="${escapeHtml(swimmerDoc.id)}" data-swimmer-name="${escapeHtml(swimmer.name)}">Remove swimmer</button>
       </div>
     </article>`;
@@ -1065,6 +1129,9 @@ const loadAdminData = async () => {
   list.querySelectorAll('[data-edit-swimmer]').forEach(button => {
     button.addEventListener('click', () => openSwimmerEditor(button.dataset.editSwimmer));
   });
+  list.querySelectorAll('[data-update-swimmer]').forEach(button => {
+    button.addEventListener('click', () => openSwimmerEditor(button.dataset.updateSwimmer, 'details'));
+  });
 
   list.querySelectorAll('[data-remove-swimmer]').forEach(button => {
     button.addEventListener('click', async () => {
@@ -1090,6 +1157,8 @@ const loadAdminData = async () => {
 };
 
 document.getElementById('newSwimmerBtn').addEventListener('click', () => {
+  editorReturnView = 'swimmers';
+  editorReturnScroll = window.scrollY;
   showAdminView('swimmers');
   swimmerForm.reset();
   populateLessonTimes();
@@ -1099,18 +1168,39 @@ document.getElementById('newSwimmerBtn').addEventListener('click', () => {
   renderStageEditor('');
   swimmerForm.elements.swimmerId.value = '';
   document.getElementById('swimmerFormTitle').textContent = 'Add swimmer';
+  editingSwimmerData = null;
+  configureSwimmerEditor('new');
   swimmerForm.hidden = false;
   swimmerForm.scrollIntoView({ behavior: 'smooth', block: 'start' });
 });
 
 const returnToSwimmers = () => {
-  showAdminView('swimmers');
-  swimmerForm.reset();
-  activeStageProgress = {};
-  activeStageCompletions = {};
-  renderStageEditor('');
+  if (savingSwimmer) return;
+  if (swimmerEditorDialog.open) {
+    swimmerEditorDialog.close();
+    return;
+  }
+  resetSwimmerEditor();
+  showAdminView(editorReturnView);
   filterSwimmers();
+  window.scrollTo({ top: editorReturnScroll, behavior: 'instant' });
 };
+
+swimmerEditorDialog.addEventListener('close', () => {
+  const id = swimmerForm.elements.swimmerId.value;
+  resetSwimmerEditor();
+  const triggers = editorReturnView === 'classes'
+    ? classesAdminView.querySelectorAll('[data-class-action="progress"]')
+    : document.querySelectorAll('[data-edit-swimmer]');
+  Array.from(triggers).find(button => (button.dataset.classEdit || button.dataset.editSwimmer) === id)?.focus({ preventScroll: true });
+  window.scrollTo({ top: editorReturnScroll, behavior: 'instant' });
+});
+swimmerEditorDialog.addEventListener('cancel', event => {
+  if (savingSwimmer) event.preventDefault();
+});
+swimmerEditorDialog.addEventListener('click', event => {
+  if (event.target === swimmerEditorDialog) returnToSwimmers();
+});
 
 document.getElementById('cancelSwimmerBtn').addEventListener('click', returnToSwimmers);
 document.getElementById('backToSwimmersBtn').addEventListener('click', returnToSwimmers);
@@ -1125,71 +1215,103 @@ swimmerPreviewDialog.addEventListener('click', event => {
 
 swimmerForm.addEventListener('submit', async event => {
   event.preventDefault();
+  if (savingSwimmer) return;
   const data = new FormData(swimmerForm);
+  const mode = editorMode;
   const swimmerId = data.get('swimmerId');
-  captureStageChecklist();
-  let stage = data.get('stage').trim();
-  const assessedStage = stage;
-  recordStageCompletion(stage);
-  const hasPassedAssessment = isStagePassed(stage, activeStageProgress);
-  const nextStage = hasPassedAssessment ? getNextStage(stage) : null;
-  if (nextStage) {
-    stage = nextStage;
-    activeStageProgress[stage] = activeStageProgress[stage] || initialStageRatings(stage);
-  }
-  const calculatedProgress = calculateStageProgress(stage, activeStageProgress);
-  const swimmerData = {
-    name: data.get('name').trim(),
-    parentIds: [data.get('parentUid')],
-    stage,
-    instructor: data.get('instructor').trim(),
-    lessonDay: data.get('lessonDay').trim(),
-    lessonTime: data.get('lessonTime').trim(),
-    progress: calculatedProgress ?? 0,
-    stageProgress: activeStageProgress,
-    stageCompletions: activeStageCompletions,
-    latestNote: data.get('latestNote').trim(),
-    updatedAt: serverTimestamp(),
-    updatedBy: auth.currentUser.uid
-  };
+  const name = mode === 'progress' ? editingSwimmerData?.name || 'Swimmer' : data.get('name').trim();
+  const submit = swimmerForm.querySelector('[type="submit"]');
+  const back = document.getElementById('backToSwimmersBtn');
+  const cancel = document.getElementById('cancelSwimmerBtn');
+  savingSwimmer = true;
+  submit.disabled = back.disabled = cancel.disabled = true;
+  submit.textContent = 'Saving...';
+  swimmerEditorNotice.hidden = true;
 
   try {
+    if (mode !== 'new' && !swimmerId) throw new Error('No swimmer selected');
+    let nextStage = null;
+    let assessedStage = '';
+    let hasPassedAssessment = false;
+    const swimmerData = { updatedBy: auth.currentUser.uid };
+
+    if (mode !== 'progress') {
+      const parentUid = data.get('parentUid');
+      const previousParents = editingSwimmerData?.parentIds || [];
+      Object.assign(swimmerData, {
+        name,
+        parentIds: [parentUid, ...previousParents.slice(1).filter(id => id !== parentUid)],
+        instructor: data.get('instructor').trim(),
+        lessonDay: data.get('lessonDay').trim(),
+        lessonTime: data.get('lessonTime').trim(),
+        detailsUpdatedAt: serverTimestamp()
+      });
+    }
+    if (mode !== 'details') {
+      captureStageChecklist();
+      let stage = data.get('stage').trim();
+      assessedStage = stage;
+      recordStageCompletion(stage);
+      hasPassedAssessment = isStagePassed(stage, activeStageProgress);
+      nextStage = hasPassedAssessment ? getNextStage(stage) : null;
+      if (nextStage) {
+        stage = nextStage;
+        activeStageProgress[stage] = activeStageProgress[stage] || initialStageRatings(stage);
+      }
+      Object.assign(swimmerData, {
+        stage,
+        progress: calculateStageProgress(stage, activeStageProgress) ?? 0,
+        stageProgress: activeStageProgress,
+        stageCompletions: activeStageCompletions,
+        latestNote: data.get('latestNote').trim(),
+        updatedAt: serverTimestamp()
+      });
+    }
+
     const swimmerRef = swimmerId ? doc(db, 'swimmers', swimmerId) : doc(collection(db, 'swimmers'));
     const batch = writeBatch(db);
     if (swimmerId) {
       batch.update(swimmerRef, swimmerData);
     } else {
-      batch.set(swimmerRef, {
-        ...swimmerData,
-        createdAt: serverTimestamp()
-      });
+      batch.set(swimmerRef, { ...swimmerData, createdAt: serverTimestamp() });
     }
-    if (financeReady && !swimmerForm.elements.lessonType.disabled) {
+    if (mode !== 'progress' && financeReady && !swimmerForm.elements.lessonType.disabled) {
       const lessonType = data.get('lessonType');
       if (!Object.hasOwn(lessonTypes, lessonType)) throw new Error('Invalid lesson type');
       batch.set(doc(db, 'swimmerFinance', swimmerRef.id), {
-        lessonType,
-        updatedAt: serverTimestamp(),
-        updatedBy: auth.currentUser.uid
+        lessonType, updatedAt: serverTimestamp(), updatedBy: auth.currentUser.uid
       }, { merge: true });
     }
     await batch.commit();
-    swimmerForm.hidden = true;
-    swimmerForm.reset();
-    activeStageProgress = {};
-    activeStageCompletions = {};
-    await loadAdminData();
-    showNotice(nextStage
-      ? `${swimmerData.name} has passed ${assessedStage} and moved to ${nextStage}.`
-      : hasPassedAssessment
-        ? `${swimmerData.name} has passed ${assessedStage}.`
-        : 'The swimmer’s progress has been saved.', 'success');
+    let refreshFailed = false;
+    await loadAdminData().catch(() => { refreshFailed = true; });
+    savingSwimmer = false;
+    if (mode === 'progress') {
+      swimmerEditorDialog.close();
+    } else {
+      returnToSwimmers();
+    }
+    const message = mode === 'details' ? `Details saved for ${name}.`
+      : nextStage ? `${name} has passed ${assessedStage} and moved to ${nextStage}.`
+      : hasPassedAssessment ? `${name} has passed ${assessedStage}.`
+      : mode === 'new' ? `${name} has been added.` : `Progress saved for ${name}.`;
+    showSwimmerSaved(message + (refreshFailed ? ' Refresh the portal to reload the list.' : ''));
   } catch (error) {
-    showNotice('The progress could not be saved. Please check your instructor access and try again.', 'error');
+    swimmerEditorNotice.textContent = 'The changes could not be saved. Please check your connection and try again.';
+    swimmerEditorNotice.hidden = false;
+    swimmerEditorNotice.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  } finally {
+    savingSwimmer = false;
+    submit.disabled = back.disabled = cancel.disabled = false;
+    submit.textContent = mode === 'details' ? 'Save details' : mode === 'new' ? 'Add swimmer' : 'Save progress';
   }
 });
 
 onAuthStateChanged(auth, async user => {
+  if (swimmerEditorDialog.open) swimmerEditorDialog.close();
+  resetSwimmerEditor();
+  swimmerSaveStatus.hidden = true;
+  window.clearTimeout(saveStatusTimer);
   stopFinancialUpdates();
   swimmerFinance = {};
   financeReady = false;
