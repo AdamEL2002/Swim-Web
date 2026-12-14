@@ -1103,13 +1103,17 @@ document.getElementById('newSwimmerBtn').addEventListener('click', () => {
   swimmerForm.scrollIntoView({ behavior: 'smooth', block: 'start' });
 });
 
-document.getElementById('cancelSwimmerBtn').addEventListener('click', () => {
-  swimmerForm.hidden = true;
+const returnToSwimmers = () => {
+  showAdminView('swimmers');
   swimmerForm.reset();
   activeStageProgress = {};
   activeStageCompletions = {};
   renderStageEditor('');
-});
+  filterSwimmers();
+};
+
+document.getElementById('cancelSwimmerBtn').addEventListener('click', returnToSwimmers);
+document.getElementById('backToSwimmersBtn').addEventListener('click', returnToSwimmers);
 
 document.getElementById('closeSwimmerPreview').addEventListener('click', () => {
   swimmerPreviewDialog.close();

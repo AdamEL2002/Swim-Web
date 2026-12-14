@@ -3806,6 +3806,16 @@ footer {
   grid-template-columns: 1fr 1fr;
   gap: 14px;
 }
+.portal-editor-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.portal-editor-heading h3 {
+  overflow-wrap: anywhere;
+}
 .portal-editor-actions {
   display: flex;
   gap: 10px;
