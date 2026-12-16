@@ -417,6 +417,27 @@ nav {
   align-items: flex-start;
   padding-top: clamp(48px, 5vw, 72px);
 }
+#group-lessons {
+  background:
+    linear-gradient(180deg, rgba(11,37,69,0.55), rgba(11,37,69,0.76)),
+    url("images/whitings-hill-pool.jpeg") center 40% / cover no-repeat;
+  background-color: var(--navy);
+}
+.group-pool-heading {
+  max-width: 780px;
+  margin: 0 auto 24px;
+}
+.group-pool-heading .section-title {
+  font-size: 1.75rem;
+  line-height: 1.3;
+  text-wrap: balance;
+  text-shadow: 0 2px 8px rgba(0,0,0,0.35);
+}
+@media (max-width: 600px) {
+  .group-pool-heading .section-title {
+    font-size: 1.5rem;
+  }
+}
 #group-lessons::before,
 #group-lessons::after,
 #pricing::before,
