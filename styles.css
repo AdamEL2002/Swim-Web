@@ -3561,6 +3561,40 @@ footer {
 .portal-class-swimmer:last-child {
   border-bottom: 0;
 }
+.portal-attendance-toolbar {
+  display: flex;
+  align-items: end;
+  flex-wrap: wrap;
+  gap: 12px 20px;
+  margin: 0 0 24px;
+}
+.portal-attendance-toolbar p { flex-basis: 100%; color: var(--navy); font-size: 0.85rem; }
+.portal-class-swimmer > .portal-attendance-row { flex: 1 1 100%; gap: 10px; }
+.portal-attendance-recent, .portal-attendance-mark { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.attendance-dot, .portal-class-swimmer .attendance-dot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  flex: 0 0 26px;
+  border-radius: 50%;
+  font-size: 0.9rem;
+  font-weight: 700;
+  vertical-align: middle;
+}
+.attendance-dot.is-present, .portal-class-swimmer .attendance-dot.is-present { background: #d5f2e1; color: #14532d; border: 1px solid #348855; }
+.attendance-dot.is-absent, .portal-class-swimmer .attendance-dot.is-absent { background: #ffe1e1; color: #912323; border: 1px solid #c55555; }
+.portal-attendance-mark [aria-pressed="true"] { background: var(--navy); color: white; border: 2px solid var(--navy); }
+.portal-attendance-history { margin-top: 10px; font-size: 0.85rem; }
+.portal-attendance-history summary { cursor: pointer; color: #334b60; }
+.portal-attendance-history ul { list-style: none; max-height: 280px; overflow-y: auto; margin-top: 12px; padding: 0; }
+.portal-attendance-history li { display: flex; align-items: center; gap: 8px; padding: 5px 0; }
+.portal-parent-phone { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; margin: 10px 0; }
+.portal-parent-phone label { display: grid; gap: 4px; font-size: 0.8rem; }
+.portal-parent-phone input { width: 100%; min-width: 0; padding: 8px; border: 1px solid #718698; border-radius: 4px; }
+#parentAccountForm, #instructorAccountForm { grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); }
+#instructorAccountForm select { width: 100%; padding: 10px; border: 1px solid #718698; border-radius: 4px; font: inherit; background: white; color: var(--navy); }
 .portal-class-swimmer > div {
   display: grid;
   flex: 1 1 140px;

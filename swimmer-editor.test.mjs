@@ -2,12 +2,13 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import test from 'node:test';
 import vm from 'node:vm';
+import { ageInMonths } from './attendance.js';
 
 const source = fs.readFileSync(new URL('./portal.js', import.meta.url), 'utf8');
 const start = source.indexOf("swimmerForm.addEventListener('submit'");
 const submitSource = source.slice(start, source.indexOf('onAuthStateChanged(auth,', start));
 
-const editor = (mode, values, { pass = false, fail = false } = {}) => {
+const editor = (mode, values, { pass = false, fail = false, privateReady = false } = {}) => {
   let submitHandler;
   const writes = [];
   const button = { disabled: false };
@@ -40,6 +41,7 @@ const editor = (mode, values, { pass = false, fail = false } = {}) => {
       commit: async () => { if (fail) throw new Error('Save failed'); }
     }),
     financeReady: true, lessonTypes: { group: {}, '2:1': {}, '1:1': {} },
+    privateReady, ageInMonths: date => ageInMonths(date, '2026-12-19'), londonDate: () => '2026-12-19',
     loadAdminData: async () => { calls.refreshed++; },
     swimmerEditorDialog: { close: () => { calls.closed++; } },
     returnToSwimmers: () => { calls.returned++; },
@@ -109,6 +111,43 @@ test('a failed save leaves the editor open with an error and allows retry', asyn
   assert.equal(view.button.disabled, false);
 });
 
+test('birth dates are saved separately and only the calculated age is shared', async () => {
+  const view = editor('details', {
+    swimmerId: 'child', name: 'Amelia', parentUid: 'parent', instructor: 'Victoria',
+    lessonDay: 'Thursday', lessonTime: '16:15', lessonType: 'group', dateOfBirth: '2019-05-20'
+  }, { privateReady: true });
+  await view.submit();
+  const privateWrite = view.writes.find(write => write.ref.path === 'swimmerPrivate/child');
+  const sharedWrite = view.writes.find(write => write.ref.path === 'swimmers/child');
+  assert.equal(privateWrite.data.dateOfBirth, '2019-05-20');
+  assert.equal(sharedWrite.data.ageMonths, 90);
+  assert.equal(sharedWrite.data.ageCalculatedOn, '2026-12-19');
+  assert.ok(!('dateOfBirth' in sharedWrite.data));
+});
+
+test('clearing a birth date clears the shared age and progress saves never touch private dates', async () => {
+  const view = editor('details', {
+    swimmerId: 'child', name: 'Amelia', parentUid: 'parent', instructor: 'Victoria',
+    lessonDay: 'Thursday', lessonTime: '16:15', lessonType: 'group', dateOfBirth: ''
+  }, { privateReady: true });
+  await view.submit();
+  assert.equal(view.writes.find(write => write.ref.path === 'swimmers/child').data.ageMonths, null);
+  const progress = editor('progress', { swimmerId: 'child', stage: 'Stage 2', latestNote: 'Well done' }, { privateReady: true });
+  await progress.submit();
+  assert.equal(progress.writes.length, 1);
+  assert.ok(!('ageMonths' in progress.writes[0].data));
+});
+
+test('future birth dates block the entire batch', async () => {
+  const view = editor('details', {
+    swimmerId: 'child', name: 'Amelia', parentUid: 'parent', instructor: 'Victoria',
+    lessonDay: 'Thursday', lessonTime: '16:15', lessonType: 'group', dateOfBirth: '2027-01-01'
+  }, { privateReady: true });
+  await view.submit();
+  assert.equal(view.writes.length, 0);
+  assert.equal(view.context.swimmerEditorNotice.hidden, false);
+});
+
 test('returning from a popup preserves the current page and from details returns to the originating class', () => {
   const calls = [];
   const context = vm.createContext({
@@ -137,7 +176,7 @@ test('editor modes hide and disable unrelated required controls', () => {
   const nodes = { lessonFinanceNotice: {}, backToSwimmersBtn: {} };
   const context = vm.createContext({
     swimmerForm: { querySelectorAll: () => [details, progress, checklist], querySelector: () => ({}) },
-    stageChecklistEditor: checklist, editorReturnView: 'classes', financeReady: true,
+    stageChecklistEditor: checklist, editorReturnView: 'classes', financeReady: true, privateReady: false,
     swimmerEditorNotice: {}, document: { getElementById: id => nodes[id] }
   });
   const begin = source.indexOf('const configureSwimmerEditor =');

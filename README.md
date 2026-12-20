@@ -53,4 +53,19 @@ Before inviting parents to use the portal:
 4. In Firestore, create a `users` collection and a document whose ID is that User UID. Add `displayName` and `email` as string fields, then add `role` as a string field with the value `admin`.
 5. Push the website changes and sign in at `https://www.bpswim.com/portal.html` using the instructor account.
 
-An instructor creates each parent account from the private instructor area and chooses a temporary password to share privately. Parents can change it after signing in, and can request an email reset if they later forget it. The instructor can link a swimmer to that parent. Parents can only read swimmer records linked to their own account; only an admin can create accounts or update progress.
+An admin creates parent accounts and chooses a temporary password to share privately. Parents can request an email password reset. Only admins manage parent accounts, contact details, swimmer details and finances. Parents can only read swimmer records linked to their own account.
+
+## Instructor Accounts And Attendance
+
+Publish the updated `firestore.rules` in Firebase before using these features. Pushing the website does not publish database rules.
+
+- Admin dashboard > **Instructor accounts** creates restricted logins for Vahid, Adam, Victoria or Ikram. Share credentials privately. An instructor sees swimmers whose saved instructor exactly matches their assigned name; use Update details to correct old free-text assignments if needed.
+- Instructors sign in at the same `portal.html` address and open straight into their classes. They can edit progress and take attendance, but cannot read parent emails, phone numbers, birth dates or finances. They cannot change their assigned instructor or account role.
+- Manage lessons includes a lesson-date selector, individual Present/Absent buttons and Clear for correcting mistakes. Dates must match the child's lesson day and cannot be in the future. Unmarked lessons are not treated as absences.
+- The five latest **recorded** lessons appear oldest to newest as green ticks/red crosses. Hovering a circle shows its date. Cancelled lessons and holidays should be left unmarked.
+- Admins can expand **Attendance history** under a swimmer's name in Manage swimmers. This fetches all recorded dates only when opened.
+- Phone numbers are optional and editable in Manage parents. They are stored in admin-protected parent user documents, never in swimmer records.
+- Optional birth dates are stored in the admin-only `swimmerPrivate` collection. The shared swimmer document contains only an age in completed months and its calculation date. Ages refresh when an admin loads or refreshes the portal, or saves the birth date. Instructors see the saved age, with an "as of" date if it was not calculated today. No client-only design can calculate live ages from private birth dates without giving instructors those dates; a trusted scheduled backend would be needed for unattended daily refreshes.
+- Attendance records use `swimmers/{swimmerId}/attendance/{YYYY-MM-DD}`. Re-marking a date replaces its status instead of duplicating the lesson. Deactivation blocks instructor access through the rules, not only the interface.
+
+Run local checks with `node --test *.test.mjs`. The rule-contract checks assert the intended restrictions in the source; they do not replace testing the published rules or the Firebase emulator. Before inviting staff, test a restricted instructor login against your project: own classes/progress/attendance should work; parent users, private birth dates, other instructors' swimmers and finances must be denied.

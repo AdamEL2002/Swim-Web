@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=20261214-2" />
+  <link rel="stylesheet" href="styles.css?v=20261219-1" />
 </head>
 <body class="portal-page">
   <header class="portal-topbar">
@@ -33,7 +33,7 @@
 
       <div class="portal-auth-card">
         <form id="loginForm" class="portal-form">
-          <h2>Parent sign in</h2>
+          <h2>Portal sign in</h2>
           <p class="portal-form-help">Parent accounts are created by BPSwim. Please use the email address where you received your invitation.</p>
           <label>Email address
             <input type="email" name="email" autocomplete="email" required />
@@ -94,6 +94,11 @@
               <small>Daily revenue, rent, staff costs and profit</small>
               <strong>View financials <span aria-hidden="true">&rarr;</span></strong>
             </button>
+            <button class="portal-admin-menu-button" type="button" data-admin-view="instructors">
+              <span>Instructor accounts</span>
+              <small>Class access, attendance and progress</small>
+              <strong>Manage instructors <span aria-hidden="true">&rarr;</span></strong>
+            </button>
           </div>
         </div>
 
@@ -116,6 +121,9 @@
             </label>
             <label>Parent's email address
               <input type="email" name="email" autocomplete="off" required />
+            </label>
+            <label>Phone number (optional)
+              <input type="tel" name="phone" autocomplete="off" />
             </label>
             <label>Temporary password
               <span class="portal-password-input">
@@ -184,6 +192,9 @@
               <input type="hidden" name="swimmerId" />
               <label data-editor-mode="details">Swimmer's name
                 <input type="text" name="name" required />
+              </label>
+              <label data-editor-mode="details">Date of birth (optional, admin only)
+                <input type="date" name="dateOfBirth" />
               </label>
               <label data-editor-mode="details">Parent account
                 <select name="parentUid" required>
@@ -297,13 +308,33 @@
             </div>
           </div>
         </section>
+        <section id="instructorsAdminView" class="portal-admin-view" hidden>
+          <div class="portal-admin-heading">
+            <h2>Instructor Accounts</h2>
+            <button class="btn portal-admin-back" type="button" data-admin-home>&larr; Back to dashboard</button>
+          </div>
+          <form id="instructorAccountForm" class="portal-parent-creator">
+            <h3>Create Instructor Account</h3>
+            <label>Instructor
+              <select name="instructorName" required>
+                <option value="">Select instructor</option>
+                <option>Vahid</option><option>Adam</option><option>Victoria</option><option>Ikram</option>
+              </select>
+            </label>
+            <label>Email address<input type="email" name="email" autocomplete="off" required /></label>
+            <label>Temporary password<input type="password" name="password" minlength="8" autocomplete="new-password" required /></label>
+            <button class="btn btn-primary" type="submit">Create Instructor Account</button>
+          </form>
+          <div id="instructorAccountList" class="portal-parent-account-list"></div>
+        </section>
+
         <section id="classesAdminView" class="portal-admin-view" hidden>
           <div class="portal-admin-heading">
             <div>
               <p class="section-label">Instructor Area</p>
               <h2>Manage Lessons</h2>
             </div>
-            <button class="btn portal-admin-back" type="button" data-admin-home>&larr; Back to dashboard</button>
+            <button class="btn portal-admin-back" type="button" data-admin-home data-admin-only>&larr; Back to dashboard</button>
           </div>
           <div class="portal-form-row">
             <label class="portal-search">Lesson day
@@ -313,7 +344,7 @@
                 <option>Thursday</option>
               </select>
             </label>
-            <label class="portal-search">Instructor
+            <label class="portal-search" data-admin-only>Instructor
               <select id="classInstructorFilter">
                 <option value="">All instructors</option>
                 <option>Vahid</option>
@@ -322,6 +353,13 @@
                 <option>Ikram</option>
               </select>
             </label>
+          </div>
+          <div class="portal-attendance-toolbar">
+            <label class="portal-search">Attendance date
+              <input id="attendanceDate" type="date" required />
+            </label>
+            <button class="btn portal-admin-back" id="refreshLessonsBtn" type="button">Refresh lessons</button>
+            <p>Last 5 recorded lessons: <span class="attendance-dot is-present" aria-hidden="true">&#10003;</span> Present <span class="attendance-dot is-absent" aria-hidden="true">&#10005;</span> Absent. Unmarked lessons are not counted.</p>
           </div>
           <div id="classList" class="portal-class-grid"></div>
           <p id="noClasses" class="portal-search-empty" role="status" hidden>No classes match these filters.</p>
@@ -371,6 +409,6 @@
     <a href="mailto:barnetpremierswim@gmail.com">Need help?</a>
   </footer>
 
-  <script type="module" src="portal.js?v=20261214-2"></script>
+  <script type="module" src="portal.js?v=20261219-1"></script>
 </body>
 </html>
