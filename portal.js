@@ -1337,8 +1337,8 @@ const loadAdminData = async () => {
         ${isInactive ? '<span>Access deactivated</span>' : ''}
       </div>
       <div class="portal-parent-account-actions">
-        <button class="portal-reset-button" type="button" data-reset-email="${escapeHtml(user.email)}" ${isInactive ? 'disabled' : ''}>Send password reset</button>
-        <button class="portal-account-toggle ${isInactive ? 'is-restore' : ''}" type="button" data-parent-account="${escapeHtml(userDoc.id)}" data-parent-name="${escapeHtml(parentName)}" data-parent-action="${isInactive ? 'restore' : 'deactivate'}" data-linked-swimmers="${linkedSwimmers.length}">${isInactive ? 'Restore access' : 'Deactivate parent'}</button>
+        <button class="portal-reset-button" type="button" data-reset-email="${escapeHtml(user.email)}" ${isInactive ? 'disabled' : ''}>Reset password</button>
+        <button class="portal-account-toggle ${isInactive ? 'is-restore' : ''}" type="button" data-parent-account="${escapeHtml(userDoc.id)}" data-parent-name="${escapeHtml(parentName)}" data-parent-action="${isInactive ? 'restore' : 'deactivate'}" data-linked-swimmers="${linkedSwimmers.length}">${isInactive ? 'Restore access' : 'Deactivate'}</button>
       </div>
     </article>`;
   }).join('');

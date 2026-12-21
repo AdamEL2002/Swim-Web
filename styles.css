@@ -3599,9 +3599,20 @@ footer {
 .portal-phone-edit { padding: 2px 3px; background: transparent; color: var(--navy); text-decoration: underline; font-size: 0.75rem; cursor: pointer; }
 .portal-parent-filters { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 12px 0; }
 #parentAccountList { align-items: start; gap: 10px; }
-#parentAccountList .portal-parent-account-row { padding: 10px 12px; gap: 8px; }
+#parentAccountList .portal-parent-account-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 112px;
+  align-items: start;
+  padding: 10px 12px;
+  gap: 10px;
+}
 #parentAccountList .portal-parent-account-details { gap: 3px; }
-#parentAccountList .portal-parent-account-actions { gap: 6px; }
+#parentAccountList .portal-parent-account-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 5px;
+}
 #parentAccountList .portal-reset-button,
 #parentAccountList .portal-account-toggle,
 #parentAccountList .portal-parent-phone button { padding: 5px 8px; font-size: 0.75rem; }
