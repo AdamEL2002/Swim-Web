@@ -435,6 +435,10 @@ const escapeHtml = value => String(value ?? '')
 
 const copyNameMarkup = name => `<button class="portal-copy-name" type="button" data-copy-name="${escapeHtml(name || '')}" aria-label="Copy ${escapeHtml(name || 'swimmer')}'s name" title="Copy name" ${name ? '' : 'disabled'}><img src="images/copy.svg" width="13" height="13" alt="" aria-hidden="true" /></button>`;
 
+const linkedSwimmerNamesMarkup = names => names.length
+  ? `Swimmers: ${names.map(name => `<span>${escapeHtml(name || 'Unnamed swimmer')}${copyNameMarkup(name)}</span>`).join(', ')}`
+  : 'No swimmers linked';
+
 adminPanel.addEventListener('click', async event => {
   const button = event.target.closest('[data-copy-name]');
   if (!button) return;
@@ -1333,7 +1337,7 @@ const loadAdminData = async () => {
       <div class="portal-parent-account-details">
         <div class="portal-swimmer-name-row"><strong>${escapeHtml(parentName)}</strong>${copyNameMarkup(parentName)}</div>
         <div class="portal-parent-contact-area">${parentContactMarkup(user, userDoc.id)}</div>
-        <span>${swimmerNames ? `Swimmers: ${escapeHtml(swimmerNames)}` : 'No swimmers linked'}</span>
+        <span>${linkedSwimmerNamesMarkup(linkedSwimmers.map(swimmerDoc => swimmerDoc.data().name || ''))}</span>
         ${isInactive ? '<span>Access deactivated</span>' : ''}
       </div>
       <div class="portal-parent-account-actions">

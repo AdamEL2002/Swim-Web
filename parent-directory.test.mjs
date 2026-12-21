@@ -61,3 +61,15 @@ test('contact values are escaped and name copying uses a compact labelled icon',
   assert.ok(html.includes('images/copy.svg'));
   assert.ok(!html.includes('>Copy name</button>'));
 });
+
+test('each child listed under a parent has an individual copy icon', () => {
+  const namesContext = vm.createContext({ escapeHtml });
+  const begin = source.indexOf('const copyNameMarkup =');
+  vm.runInContext(source.slice(begin, source.indexOf("adminPanel.addEventListener('click'", begin)) + '\nglobalThis.names = linkedSwimmerNamesMarkup;', namesContext);
+  const html = namesContext.names(['Amelia Jones', 'Ben Jones']);
+  assert.equal((html.match(/data-copy-name=/g) || []).length, 2);
+  assert.ok(html.includes('data-copy-name="Amelia Jones"'));
+  assert.ok(html.includes('data-copy-name="Ben Jones"'));
+  assert.equal(namesContext.names([]), 'No swimmers linked');
+  assert.ok(!namesContext.names(['<bad>']).includes('<bad>'));
+});
