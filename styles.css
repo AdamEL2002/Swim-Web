@@ -3590,9 +3590,23 @@ footer {
 .portal-attendance-history summary { cursor: pointer; color: #334b60; }
 .portal-attendance-history ul { list-style: none; max-height: 280px; overflow-y: auto; margin-top: 12px; padding: 0; }
 .portal-attendance-history li { display: flex; align-items: center; gap: 8px; padding: 5px 0; }
-.portal-parent-phone { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; margin: 10px 0; }
+.portal-parent-phone { display: flex; flex-wrap: wrap; align-items: end; gap: 6px; margin: 5px 0 0; }
 .portal-parent-phone label { display: grid; gap: 4px; font-size: 0.8rem; }
-.portal-parent-phone input { width: 100%; min-width: 0; padding: 8px; border: 1px solid #718698; border-radius: 4px; }
+.portal-parent-phone input { width: 100%; max-width: 190px; min-width: 0; padding: 5px 8px; border: 1px solid #718698; border-radius: 4px; }
+.portal-phone-label { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.portal-parent-contacts { display: flex; flex-wrap: wrap; align-items: baseline; gap: 3px 6px; min-width: 0; }
+.portal-parent-contacts a { min-width: 0; }
+.portal-phone-edit { padding: 2px 3px; background: transparent; color: var(--navy); text-decoration: underline; font-size: 0.75rem; cursor: pointer; }
+.portal-parent-filters { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 12px 0; }
+#parentAccountList { align-items: start; gap: 10px; }
+#parentAccountList .portal-parent-account-row { padding: 10px 12px; gap: 8px; }
+#parentAccountList .portal-parent-account-details { gap: 3px; }
+#parentAccountList .portal-parent-account-actions { gap: 6px; }
+#parentAccountList .portal-reset-button,
+#parentAccountList .portal-account-toggle,
+#parentAccountList .portal-parent-phone button { padding: 5px 8px; font-size: 0.75rem; }
+@media (max-width: 700px) { .portal-parent-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 380px) { .portal-parent-filters { grid-template-columns: 1fr; } }
 #parentAccountForm, #instructorAccountForm { grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); }
 #instructorAccountForm select { width: 100%; padding: 10px; border: 1px solid #718698; border-radius: 4px; font: inherit; background: white; color: var(--navy); }
 .portal-class-swimmer > div {
@@ -3931,27 +3945,32 @@ footer {
 .portal-admin-row strong {
   color: var(--navy);
 }
+.portal-swimmer-name-row,
 .portal-admin-row .portal-swimmer-name-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
+  display: block;
 }
 .portal-swimmer-name-row strong {
   min-width: 0;
   overflow-wrap: anywhere;
 }
 .portal-copy-name {
-  flex: 0 0 92px;
-  min-height: 30px;
-  padding: 4px 8px;
-  border: 1px solid #9db4bd;
-  border-radius: 5px;
-  background: var(--white);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  margin-left: 3px;
+  padding: 3px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: transparent;
   color: var(--navy);
-  font-size: 0.78rem;
-  font-weight: 700;
+  vertical-align: text-top;
+  transform: translateY(-3px);
+  cursor: pointer;
 }
+.portal-copy-name img { display: block; }
+.portal-copy-name[data-copied="true"] { background: #d5f2e1; border-color: #348855; }
 .portal-copy-name:hover,
 .portal-copy-name:focus-visible {
   background: #dff4f7;

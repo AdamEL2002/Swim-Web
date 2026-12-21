@@ -30,6 +30,7 @@ import { firebaseConfig } from './firebase-config.js';
 import { buildLessonClasses, formatLessonTime, lessonTimesForDay, normalizeLessonTime } from './class-schedule.js?v=20261130-1';
 import { calculateLessonFinancials, lessonTypes } from './lesson-financials.js?v=20261130-3';
 import { getParentEmailRecipients } from './parent-email-recipients.js?v=20261207-1';
+import { parentIdsForLessons } from './parent-directory.js?v=20261221-1';
 import { londonDate, attendanceDay, canMarkAttendance, latestLessonDate, formatAttendanceDate, ageInMonths, formatAge } from './attendance.js?v=20261219-1';
 import {
   stageOutcomeId,
@@ -183,7 +184,44 @@ const filterDirectory = (inputId, listId, emptyId) => {
   document.getElementById(emptyId).hidden = !rows.length || rows.some(row => !row.hidden);
 };
 
-const filterParents = () => filterDirectory('parentSearch', 'parentAccountList', 'noParentSearchResults');
+const parentLessonFilters = () => ({
+  day: document.getElementById('parentDayFilter').value,
+  instructor: document.getElementById('parentInstructorFilter').value,
+  time: document.getElementById('parentTimeFilter').value,
+  classKey: document.getElementById('parentClassFilter').value
+});
+const filterParents = () => {
+  filterDirectory('parentSearch', 'parentAccountList', 'noParentSearchResults');
+  const matchingParents = parentIdsForLessons(adminSwimmers, parentLessonFilters());
+  const rows = Array.from(document.getElementById('parentAccountList').children);
+  rows.forEach(row => { row.hidden = row.hidden || (matchingParents !== null && !matchingParents.has(row.dataset.parentId)); });
+  document.getElementById('noParentSearchResults').hidden = !rows.length || rows.some(row => !row.hidden);
+};
+const updateParentClassOptions = () => {
+  const { classes } = buildLessonClasses(adminSwimmers);
+  const timeSelect = document.getElementById('parentTimeFilter');
+  const previousTime = timeSelect.value;
+  timeSelect.replaceChildren(new Option('All times', ''));
+  [...new Set(classes.map(group => group.time))].sort().forEach(time => timeSelect.add(new Option(formatLessonTime(time), time)));
+  if (previousTime) {
+    if (!Array.from(timeSelect.options).some(option => option.value === previousTime)) timeSelect.add(new Option(`${formatLessonTime(previousTime)} (unavailable)`, previousTime));
+    timeSelect.value = previousTime;
+  }
+  const filters = parentLessonFilters();
+  const select = document.getElementById('parentClassFilter');
+  select.replaceChildren(new Option('All classes', ''));
+  classes.filter(group => (!filters.day || group.day === filters.day)
+    && (!filters.instructor || group.instructor === filters.instructor)
+    && (!filters.time || group.time === filters.time)).forEach(group => select.add(new Option(
+    `${group.day} ${formatLessonTime(group.time)} - ${group.instructor}`,
+    JSON.stringify([group.day, group.time, group.instructor])
+  )));
+  if (filters.classKey) {
+    if (!Array.from(select.options).some(option => option.value === filters.classKey)) select.add(new Option('Selected class unavailable', filters.classKey));
+    select.value = filters.classKey;
+  }
+  filterParents();
+};
 const lessonDays = ['Monday', 'Thursday'];
 const instructors = ['Vahid', 'Adam', 'Victoria', 'Ikram'];
 const matchingChoices = (value, choices) => choices.filter(choice =>
@@ -253,6 +291,13 @@ const filterSwimmers = () => {
   document.getElementById('noSwimmerSearchResults').hidden = !rows.length || rows.some(row => !row.hidden);
 };
 document.getElementById('parentSearch').addEventListener('input', filterParents);
+['parentDayFilter', 'parentInstructorFilter', 'parentTimeFilter'].forEach(id => {
+  document.getElementById(id).addEventListener('change', () => {
+    document.getElementById('parentClassFilter').value = '';
+    updateParentClassOptions();
+  });
+});
+document.getElementById('parentClassFilter').addEventListener('change', filterParents);
 document.getElementById('swimmerSearch').addEventListener('input', filterSwimmers);
 ['swimmerDayFilter', 'swimmerInstructorFilter', 'swimmerSort'].forEach(id => {
   document.getElementById(id).addEventListener('change', filterSwimmers);
@@ -387,6 +432,80 @@ const escapeHtml = value => String(value ?? '')
   .replaceAll('>', '&gt;')
   .replaceAll('"', '&quot;')
   .replaceAll("'", '&#039;');
+
+const copyNameMarkup = name => `<button class="portal-copy-name" type="button" data-copy-name="${escapeHtml(name || '')}" aria-label="Copy ${escapeHtml(name || 'swimmer')}'s name" title="Copy name" ${name ? '' : 'disabled'}><img src="images/copy.svg" width="13" height="13" alt="" aria-hidden="true" /></button>`;
+
+adminPanel.addEventListener('click', async event => {
+  const button = event.target.closest('[data-copy-name]');
+  if (!button) return;
+  button.disabled = true;
+  try {
+    await navigator.clipboard.writeText(button.dataset.copyName);
+    button.dataset.copied = 'true';
+    button.setAttribute('aria-label', 'Name copied');
+    button.title = 'Copied';
+    showSwimmerSaved('Name copied.');
+    window.setTimeout(() => {
+      delete button.dataset.copied;
+      button.setAttribute('aria-label', `Copy ${button.dataset.copyName}'s name`);
+      button.title = 'Copy name';
+      button.disabled = false;
+    }, 1800);
+  } catch (error) {
+    button.disabled = false;
+    showNotice('The name could not be copied automatically. Select the name and copy it manually.', 'error');
+  }
+});
+
+const parentContactMarkup = (user, parentId) => {
+  const phone = String(user.phone || '').trim();
+  const dial = phone.replace(/[^+\d]/g, '');
+  return `<div class="portal-parent-contacts">
+    <a href="mailto:${escapeHtml(user.email || '')}">${escapeHtml(user.email || '')}</a>${phone ? `<span aria-hidden="true">|</span><a href="tel:${escapeHtml(dial)}">${escapeHtml(phone)}</a><button class="portal-phone-edit" type="button" data-edit-phone title="Edit phone number">Edit</button>` : ''}
+  </div>
+  <form class="portal-parent-phone" data-parent-phone="${escapeHtml(parentId)}" ${phone ? 'hidden' : ''}>
+    <label><span class="portal-phone-label">Phone number</span><input type="tel" name="phone" value="${escapeHtml(phone)}" autocomplete="off" placeholder="Phone number" /></label>
+    <button class="portal-edit-button" type="submit">Save</button>
+    <button class="portal-text-button" type="button" data-cancel-phone ${phone ? '' : 'hidden'}>Cancel</button>
+    <span role="status"></span>
+  </form>`;
+};
+
+document.getElementById('parentAccountList').addEventListener('click', event => {
+  const button = event.target.closest('[data-edit-phone], [data-cancel-phone]');
+  if (!button) return;
+  const row = button.closest('[data-parent-id]');
+  const form = row.querySelector('[data-parent-phone]');
+  const cancelling = button.hasAttribute('data-cancel-phone');
+  form.hidden = cancelling;
+  if (cancelling) {
+    form.reset();
+    row.querySelector('[data-edit-phone]')?.focus();
+  } else {
+    form.elements.phone.focus();
+  }
+});
+
+document.getElementById('parentAccountList').addEventListener('submit', async event => {
+  const form = event.target.closest('[data-parent-phone]');
+  if (!form || currentRole !== 'admin') return;
+  event.preventDefault();
+  const row = form.closest('[data-parent-id]');
+  const button = form.querySelector('[type="submit"]');
+  const phone = form.elements.phone.value.trim();
+  button.disabled = true;
+  form.querySelector('[role="status"]').textContent = 'Saving...';
+  try {
+    await updateDoc(doc(db, 'users', form.dataset.parentPhone), { phone });
+    const user = { email: row.dataset.email, phone };
+    row.querySelector('.portal-parent-contact-area').innerHTML = parentContactMarkup(user, form.dataset.parentPhone);
+    row.dataset.search = `${row.dataset.baseSearch} ${phone}`;
+    filterParents();
+    showSwimmerSaved('Phone number saved.');
+    row.querySelector('[data-edit-phone], input')?.focus({ preventScroll: true });
+  } catch (error) { form.querySelector('[role="status"]').textContent = 'Not saved. Please try again.'; }
+  finally { button.disabled = false; }
+});
 
 const configureSwimmerEditor = mode => {
   editorMode = mode;
@@ -689,6 +808,7 @@ const watchFinancialData = () => {
     renderClasses();
     renderFinancials();
     updateEmailRecipients();
+    updateParentClassOptions();
   }, () => { scheduleReady = false; renderFinancials(); });
   stopFinancialUpdates = () => { stopFinance(); stopSwimmers(); };
 };
@@ -1208,15 +1328,11 @@ const loadAdminData = async () => {
     const isInactive = user.accountStatus === 'inactive';
     const linkedSwimmers = activeSwimmerDocs.filter(swimmerDoc => swimmerDoc.data().parentIds?.includes(userDoc.id));
     const swimmerNames = linkedSwimmers.map(swimmerDoc => swimmerDoc.data().name || 'Unnamed swimmer').join(', ');
-    return `<article class="portal-parent-account-row" data-search="${escapeHtml(`${parentName} ${user.email || ''} ${swimmerNames}`)}">
+    const baseSearch = `${parentName} ${user.email || ''} ${swimmerNames}`;
+    return `<article class="portal-parent-account-row" data-parent-id="${escapeHtml(userDoc.id)}" data-email="${escapeHtml(user.email || '')}" data-base-search="${escapeHtml(baseSearch)}" data-search="${escapeHtml(`${baseSearch} ${user.phone || ''}`)}">
       <div class="portal-parent-account-details">
-        <strong>${escapeHtml(parentName)}</strong>
-        <a href="mailto:${escapeHtml(user.email)}">${escapeHtml(user.email)}</a>
-        <form class="portal-parent-phone" data-parent-phone="${escapeHtml(userDoc.id)}">
-          <label>Phone number (admin only)<input type="tel" name="phone" value="${escapeHtml(user.phone || '')}" autocomplete="off" /></label>
-          <button class="portal-edit-button" type="submit">Save phone</button>
-          <span role="status"></span>
-        </form>
+        <div class="portal-swimmer-name-row"><strong>${escapeHtml(parentName)}</strong>${copyNameMarkup(parentName)}</div>
+        <div class="portal-parent-contact-area">${parentContactMarkup(user, userDoc.id)}</div>
         <span>${swimmerNames ? `Swimmers: ${escapeHtml(swimmerNames)}` : 'No swimmers linked'}</span>
         ${isInactive ? '<span>Access deactivated</span>' : ''}
       </div>
@@ -1227,21 +1343,7 @@ const loadAdminData = async () => {
     </article>`;
   }).join('');
   document.getElementById('noParentAccounts').hidden = !usersSnapshot.empty;
-  filterParents();
-
-  parentAccountList.querySelectorAll('[data-parent-phone]').forEach(form => {
-    form.addEventListener('submit', async event => {
-      event.preventDefault();
-      const button = form.querySelector('button');
-      const status = form.querySelector('[role="status"]');
-      button.disabled = true;
-      try {
-        await updateDoc(doc(db, 'users', form.dataset.parentPhone), { phone: form.elements.phone.value.trim() });
-        status.textContent = 'Saved';
-      } catch (error) { status.textContent = 'Not saved. Please try again.'; }
-      finally { button.disabled = false; }
-    });
-  });
+  updateParentClassOptions();
 
   parentAccountList.querySelectorAll('[data-reset-email]').forEach(button => {
     button.addEventListener('click', async () => {
@@ -1302,8 +1404,7 @@ const loadAdminData = async () => {
     return `<article class="portal-admin-row" data-name="${escapeHtml(swimmer.name)}" data-day="${escapeHtml(day)}" data-instructor="${escapeHtml(instructor)}" data-search="${escapeHtml(`${swimmer.name || ''} ${swimmer.stage || ''} ${day} ${instructor}`)}">
       <div>
         <div class="portal-swimmer-name-row">
-          <strong>${escapeHtml(swimmer.name)}</strong>
-          <button class="portal-copy-name" type="button" data-copy-name="${escapeHtml(swimmer.name || '')}" aria-label="Copy ${escapeHtml(swimmer.name)}'s name" aria-live="polite" ${swimmer.name ? '' : 'disabled'}>Copy name</button>
+          <strong>${escapeHtml(swimmer.name)}</strong>${copyNameMarkup(swimmer.name)}
         </div>
         <span>${escapeHtml(swimmer.stage)} · ${escapeHtml(day || 'Day not set')}${swimmer.lessonTime ? ` &middot; ${escapeHtml(formatLessonTime(swimmer.lessonTime))}` : ''}</span>
         <span>${escapeHtml(instructor || 'Instructor not set')}</span>
@@ -1343,25 +1444,6 @@ const loadAdminData = async () => {
   });
 
   await loadInstructorAccounts();
-
-  list.querySelectorAll('[data-copy-name]').forEach(button => {
-    button.addEventListener('click', async () => {
-      button.disabled = true;
-      try {
-        await navigator.clipboard.writeText(button.dataset.copyName);
-        button.textContent = 'Copied!';
-        button.setAttribute('aria-label', 'Name copied');
-        window.setTimeout(() => {
-          button.textContent = 'Copy name';
-          button.setAttribute('aria-label', `Copy ${button.dataset.copyName}'s name`);
-          button.disabled = false;
-        }, 1800);
-      } catch (error) {
-        button.disabled = false;
-        showNotice('The name could not be copied automatically. Select the swimmer\'s name and copy it manually.', 'error');
-      }
-    });
-  });
 
   list.querySelectorAll('[data-preview-parent]').forEach(button => {
     button.addEventListener('click', async () => {
@@ -1619,6 +1701,9 @@ onAuthStateChanged(auth, async user => {
   emailParents = [];
   emailDayFilter.value = '';
   emailClassFilter.replaceChildren(new Option('All classes', ''));
+  ['parentDayFilter', 'parentInstructorFilter'].forEach(id => { document.getElementById(id).value = ''; });
+  document.getElementById('parentTimeFilter').replaceChildren(new Option('All times', ''));
+  document.getElementById('parentClassFilter').replaceChildren(new Option('All classes', ''));
   document.getElementById('emailRecipientCount').textContent = '';
   copyParentEmailsBtn.disabled = true;
   copyParentEmailsStatus.textContent = '';

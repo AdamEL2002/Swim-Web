@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=20261219-1" />
+  <link rel="stylesheet" href="styles.css?v=20261221-1" />
 </head>
 <body class="portal-page">
   <header class="portal-topbar">
@@ -162,8 +162,22 @@
               </label>
             </div>
             <label class="portal-search">Search parents
-              <input id="parentSearch" type="search" placeholder="Parent name, child name or email address" aria-controls="parentAccountList" />
+              <input id="parentSearch" type="search" placeholder="Parent, swimmer, email or phone" aria-controls="parentAccountList" />
             </label>
+            <div class="portal-parent-filters">
+              <label class="portal-search">Day
+                <select id="parentDayFilter" aria-controls="parentAccountList"><option value="">All days</option><option>Monday</option><option>Thursday</option></select>
+              </label>
+              <label class="portal-search">Instructor
+                <select id="parentInstructorFilter" aria-controls="parentAccountList"><option value="">All instructors</option><option>Vahid</option><option>Adam</option><option>Victoria</option><option>Ikram</option></select>
+              </label>
+              <label class="portal-search">Time
+                <select id="parentTimeFilter" aria-controls="parentAccountList"><option value="">All times</option></select>
+              </label>
+              <label class="portal-search">Class
+                <select id="parentClassFilter" aria-controls="parentAccountList"><option value="">All classes</option></select>
+              </label>
+            </div>
             <div id="parentAccountList" class="portal-parent-account-list"></div>
             <p id="noParentSearchResults" class="portal-search-empty" role="status" hidden>No parents match your search.</p>
             <p id="noParentAccounts" class="portal-parent-account-empty" hidden>No parent accounts have been created yet.</p>
@@ -409,6 +423,6 @@
     <a href="mailto:barnetpremierswim@gmail.com">Need help?</a>
   </footer>
 
-  <script type="module" src="portal.js?v=20261219-1"></script>
+  <script type="module" src="portal.js?v=20261221-1"></script>
 </body>
 </html>
