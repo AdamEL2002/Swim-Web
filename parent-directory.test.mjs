@@ -31,6 +31,12 @@ test('independent instructor and time filters work without a day', () => {
   assert.deepEqual([...parentIdsForLessons(swimmers, { time: '16:15' })].sort(), ['another', 'family']);
 });
 
+test('parents can be found through a second lesson without matching across two assignments', () => {
+  const children = [{ ...swimmers[0], additionalLesson: { lessonDay: 'Thursday', lessonTime: '17:15', instructor: 'Adam' } }];
+  assert.deepEqual([...parentIdsForLessons(children, { day: 'Thursday', instructor: 'Adam' })], ['family', 'other-parent']);
+  assert.equal(parentIdsForLessons(children, { day: 'Monday', instructor: 'Adam' }).size, 0);
+});
+
 const source = fs.readFileSync(new URL('./portal.js', import.meta.url), 'utf8');
 const escapeHtml = value => String(value ?? '').replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('"', '&quot;');
 const context = vm.createContext({ escapeHtml });

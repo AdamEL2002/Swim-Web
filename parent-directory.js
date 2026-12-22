@@ -1,4 +1,4 @@
-import { buildLessonClasses } from './class-schedule.js';
+import { buildLessonClasses } from './class-schedule.js?v=20261222-1';
 
 export const parentIdsForLessons = (swimmers, { day = '', instructor = '', time = '', classKey = '' } = {}) => {
   if (!day && !instructor && !time && !classKey) return null;

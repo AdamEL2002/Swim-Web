@@ -3568,6 +3568,17 @@ footer {
   gap: 12px 20px;
   margin: 0 0 24px;
 }
+.portal-additional-lesson {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid #8fc9d2;
+  border-radius: 6px;
+  background: #f0fafb;
+}
+.portal-additional-lesson legend { padding: 0 6px; color: var(--navy); font-weight: 700; }
+.portal-additional-lesson .portal-remove-button { justify-self: start; }
 .portal-attendance-toolbar p { flex-basis: 100%; color: var(--navy); font-size: 0.85rem; }
 .portal-class-swimmer > .portal-attendance-row { flex: 1 1 100%; gap: 10px; }
 .portal-attendance-recent, .portal-attendance-mark { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }

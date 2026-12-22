@@ -44,3 +44,9 @@ test('missing classes and incompatible filters give no recipients', () => {
   assert.deepEqual(getParentEmailRecipients(parents, swimmers, { day: 'Thursday', classKey: JSON.stringify(['Monday', '15:45', 'Adam']) }), []);
   assert.deepEqual(getParentEmailRecipients(parents, []), []);
 });
+
+test('second lessons appear in class email selections without duplicating recipients', () => {
+  const children = [{ ...child('Two lessons', ['b']), additionalLesson: { lessonDay: 'Thursday', lessonTime: '16:15', instructor: 'Victoria' } }];
+  assert.deepEqual(getParentEmailRecipients(parents, children), ['ben@example.com']);
+  assert.deepEqual(getParentEmailRecipients(parents, children, { classKey: JSON.stringify(['Thursday', '16:15', 'Victoria']) }), ['ben@example.com']);
+});

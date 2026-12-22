@@ -69,3 +69,11 @@ Publish the updated `firestore.rules` in Firebase before using these features. P
 - Attendance records use `swimmers/{swimmerId}/attendance/{YYYY-MM-DD}`. Re-marking a date replaces its status instead of duplicating the lesson. Deactivation blocks instructor access through the rules, not only the interface.
 
 Run local checks with `node --test *.test.mjs`. The rule-contract checks assert the intended restrictions in the source; they do not replace testing the published rules or the Firebase emulator. Before inviting staff, test a restricted instructor login against your project: own classes/progress/attendance should work; parent users, private birth dates, other instructors' swimmers and finances must be denied.
+
+## Two Lessons Per Swimmer
+
+In Manage swimmers > Update details, use **Add lesson** to enter a second day, time, instructor and lesson type. Save details to apply it. **Remove second lesson** removes that assignment when saved, retaining the child's progress and attendance history. Existing top-level lesson fields remain lesson one, so existing swimmers need no migration. The optional `additionalLesson` map stores lesson two; its price category lives in admin-only `swimmerFinance.additionalLessonType`.
+
+Classes, parent email selection, parent filters and swimmer filters include both assignments. Financials count each distinct lesson booking, including two on one day, but count each child only once per day. Income for each booking uses its own lesson type; rental and staff costs stay unchanged. Identical day/start-time bookings are rejected.
+
+Second lessons have a separate `additionalAttendance` subcollection alongside the existing `attendance` records. Each class shows its own last five recorded lessons. Admin history combines both registers and labels each lesson. Instructors can access a child's progress if assigned to either lesson, but only their own class attendance. **Publish the updated Firestore rules before using second lessons**, particularly for instructor access and the new attendance register.

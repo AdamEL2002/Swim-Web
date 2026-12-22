@@ -3,10 +3,11 @@ import fs from 'node:fs';
 import test from 'node:test';
 import vm from 'node:vm';
 import * as stages from './swim-england-stages.js';
+import { swimmerLessons } from './class-schedule.js';
 
 const source = fs.readFileSync(new URL('./portal.js', import.meta.url), 'utf8');
 const context = vm.createContext({
-  ...stages, Date,
+  ...stages, Date, swimmerLessons,
   escapeHtml: value => String(value ?? '').replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;')
 });
 vm.runInContext(source.slice(source.indexOf('const getStageOutcomes ='), source.indexOf('const wireSwimmerCardViews ='))

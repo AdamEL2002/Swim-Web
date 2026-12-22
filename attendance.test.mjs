@@ -3,6 +3,7 @@ import test from 'node:test';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import { attendanceDay, canMarkAttendance, latestLessonDate, londonDate, ageInMonths, formatAge } from './attendance.js';
+import { swimmerLessons } from './class-schedule.js';
 
 test('attendance uses London dates including British summer time', () => {
   assert.equal(londonDate(new Date('2026-06-01T23:30:00Z')), '2026-06-02');
@@ -36,15 +37,15 @@ test('ages use completed years and months without disclosing birth dates', () =>
 const source = fs.readFileSync(new URL('./portal.js', import.meta.url), 'utf8');
 const escapeHtml = value => String(value ?? '').replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('"', '&quot;');
 
-const attendanceRegister = ({ date = '2026-12-17', fail = false } = {}) => {
+const attendanceRegister = ({ date = '2026-12-17', fail = false, lessonId = 'primary' } = {}) => {
   let click;
   const writes = [];
   const controls = [{ disabled: false }, { disabled: false }];
   const notice = {};
-  const row = { dataset: { attendanceSwimmer: 'child' }, querySelectorAll: () => controls, querySelector: () => notice };
+  const row = { dataset: { attendanceSwimmer: 'child', lessonId }, querySelectorAll: () => controls, querySelector: () => notice };
   const context = vm.createContext({
     document: { getElementById: () => ({ addEventListener: (_, handler) => { click = handler; } }) },
-    attendanceDateInput: { value: date }, adminSwimmers: [{ id: 'child', name: 'Amelia', lessonDay: 'Thursday' }],
+    attendanceDateInput: { value: date }, adminSwimmers: [{ id: 'child', name: 'Amelia', lessonDay: 'Thursday', additionalLesson: { lessonDay: 'Thursday', lessonTime: '16:15', instructor: 'Adam' } }], swimmerLessons,
     canMarkAttendance: (value, day) => canMarkAttendance(value, day, '2026-12-19'),
     attendanceWrites: new Set(), db: {}, auth: { currentUser: { uid: 'teacher' } },
     doc: (_, ...parts) => parts.join('/'), serverTimestamp: () => 'timestamp',
@@ -52,6 +53,8 @@ const attendanceRegister = ({ date = '2026-12-17', fail = false } = {}) => {
     deleteDoc: async path => { writes.push({ path, deleted: true }); },
     showSwimmerSaved() {}, refreshAttendanceRows: async () => {}
   });
+  const helperStart = source.indexOf('const attendanceLesson =');
+  vm.runInContext(source.slice(helperStart, source.indexOf('const refreshAttendanceRows =', helperStart)), context);
   const begin = source.indexOf("document.getElementById('classList').addEventListener('click'");
   vm.runInContext(source.slice(begin, source.indexOf('const loadInstructorData =', begin)), context);
   return { writes, controls, notice, mark: status => click({ target: { closest: () => ({
@@ -90,6 +93,15 @@ test('attendance cannot be saved for the wrong weekday', async () => {
   assert.equal(register.writes.length, 0);
 });
 
+test('two lessons on one day have separate attendance registers', async () => {
+  const primary = attendanceRegister();
+  const additional = attendanceRegister({ lessonId: 'additional' });
+  await primary.mark('present');
+  await additional.mark('absent');
+  assert.equal(primary.writes[0].path, 'swimmers/child/attendance/2026-12-17');
+  assert.equal(additional.writes[0].path, 'swimmers/child/additionalAttendance/2026-12-17');
+});
+
 test('instructor loading queries only their assigned swimmers and excludes archived swimmers', async () => {
   const queries = [];
   let rendered = 0;
@@ -105,7 +117,10 @@ test('instructor loading queries only their assigned swimmers and excludes archi
   const begin = source.indexOf('const loadInstructorData =');
   vm.runInContext(source.slice(begin, source.indexOf("document.getElementById('refreshLessonsBtn')", begin)) + '\nglobalThis.load = loadInstructorData;', context);
   await context.load();
-  assert.deepEqual(JSON.parse(JSON.stringify(queries)), [['swimmers', ['instructor', '==', 'Victoria']]]);
+  assert.deepEqual(JSON.parse(JSON.stringify(queries)), [
+    ['swimmers', ['instructor', '==', 'Victoria']],
+    ['swimmers', ['additionalLesson.instructor', '==', 'Victoria']]
+  ]);
   assert.equal(context.adminSwimmers.length, 1);
   assert.equal(context.adminSwimmers[0].id, 'active');
   assert.equal(rendered, 1);
@@ -141,7 +156,8 @@ test('rule contract keeps private information admin-only and limits instructor w
     const block = rules.slice(rules.indexOf(`match /${name}/`)).split('\n    }')[0];
     assert.ok(block.includes('allow read, create, update: if isAdmin();'));
   }
-  assert.ok(rules.includes("data.instructorName == swimmer.get('instructor', '')"));
+  assert.ok(rules.includes("data.instructorName == lesson.get('instructor', '')"));
+  assert.ok(rules.includes('teachesLesson(swimmer.additionalLesson)'));
   assert.ok(rules.includes("affectedKeys().hasOnly(['displayName'])"));
   assert.ok(rules.includes('request.query.limit <= 5'));
   const fields = rules.slice(rules.indexOf("'stage', 'progress', 'stageProgress'"), rules.indexOf('])', rules.indexOf("'stage', 'progress', 'stageProgress'")));

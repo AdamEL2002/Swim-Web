@@ -72,3 +72,26 @@ test('private lesson names are sorted, deduplicated and separated by day and typ
   assert.deepEqual(thursday.names['2:1'], []);
   assert.equal(monday.revenuePence, 9000);
 });
+
+test('two lessons on the same day earn two fees but count as one child', () => {
+  const child = { ...swimmer('Amy'), additionalLesson: { lessonDay: 'Monday', lessonTime: '16:15', instructor: 'Vahid' } };
+  const { classes } = buildLessonClasses([child]);
+  const [monday] = calculateLessonFinancials([...classes, ...classes], { Amy: { lessonType: 'group', additionalLessonType: '1:1' } });
+  assert.equal(monday.children, 1);
+  assert.equal(monday.bookings, 2);
+  assert.equal(monday.revenuePence, 5350);
+  assert.equal(monday.profitPence, 5350 - 34750);
+  assert.deepEqual(monday.counts, { group: 1, '2:1': 0, '1:1': 1 });
+});
+
+test('different-day lessons use independent types and removing one removes only its revenue', () => {
+  const child = { ...swimmer('Amy'), additionalLesson: { lessonDay: 'Thursday', lessonTime: '16:15', instructor: 'Victoria' } };
+  const fees = { Amy: { lessonType: '1:1', additionalLessonType: '2:1' } };
+  const [monday, thursday] = calculateLessonFinancials(buildLessonClasses([child]).classes, fees);
+  assert.equal(monday.revenuePence, 4000);
+  assert.equal(thursday.revenuePence, 2500);
+  child.additionalLesson = null;
+  const removed = calculateLessonFinancials(buildLessonClasses([child]).classes, fees);
+  assert.equal(removed[0].revenuePence, 4000);
+  assert.equal(removed[1].revenuePence, 0);
+});

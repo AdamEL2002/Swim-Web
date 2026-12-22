@@ -13,11 +13,15 @@ export const calculateLessonFinancials = (classes, swimmerFinance = {}) => daily
   const counts = { group: 0, '2:1': 0, '1:1': 0 };
   const names = { group: [], '2:1': [], '1:1': [] };
   const ids = new Set();
+  const bookings = new Set();
   for (const group of classes.filter(group => group.day === cost.day)) {
     for (const swimmer of group.swimmers) {
-      if (ids.has(swimmer.id)) continue;
+      const bookingId = JSON.stringify([swimmer.id, swimmer.lessonId || 'primary']);
+      if (bookings.has(bookingId)) continue;
+      bookings.add(bookingId);
       ids.add(swimmer.id);
-      const savedType = swimmerFinance[swimmer.id]?.lessonType;
+      const savedType = swimmer.lessonId === 'additional'
+        ? swimmerFinance[swimmer.id]?.additionalLessonType : swimmerFinance[swimmer.id]?.lessonType;
       const type = Object.hasOwn(lessonTypes, savedType) ? savedType : 'group';
       counts[type] += 1;
       names[type].push(swimmer.name || 'Unnamed swimmer');
@@ -30,7 +34,7 @@ export const calculateLessonFinancials = (classes, swimmerFinance = {}) => daily
   const massiPence = Math.round(cost.staffHours * 1500);
   const staffPence = primaryStaffPence + massiPence;
   return {
-    ...cost, counts, names, children: ids.size, revenuePence, rentPence, staffPence, primaryStaffPence, massiPence,
+    ...cost, counts, names, children: ids.size, bookings: bookings.size, revenuePence, rentPence, staffPence, primaryStaffPence, massiPence,
     profitPence: revenuePence - rentPence - staffPence
   };
 });

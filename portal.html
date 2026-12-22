@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=20261221-2" />
+  <link rel="stylesheet" href="styles.css?v=20261222-1" />
 </head>
 <body class="portal-page">
   <header class="portal-topbar">
@@ -266,6 +266,25 @@
                 </select>
               </label>
               <p id="lessonFinanceNotice" class="portal-form-help" hidden>Lesson types are unavailable until the updated Firestore rules have been published.</p>
+              <div data-editor-mode="details">
+                <button class="btn portal-admin-back" id="addLessonBtn" type="button">+ Add lesson</button>
+              </div>
+              <fieldset id="additionalLessonFields" class="portal-additional-lesson" data-editor-mode="details" hidden>
+                <legend>Second Lesson</legend>
+                <label>Instructor
+                  <select name="additionalInstructor" required><option value="">Select an instructor</option><option>Vahid</option><option>Adam</option><option>Victoria</option><option>Ikram</option></select>
+                </label>
+                <label>Lesson day
+                  <select name="additionalLessonDay" required><option value="">Select a day</option><option>Monday</option><option>Thursday</option></select>
+                </label>
+                <label>Lesson start time
+                  <select name="additionalLessonTime" required><option value="">Select a time</option></select>
+                </label>
+                <label>Lesson type (admin only)
+                  <select name="additionalLessonType"><option value="group">Group lesson - £13.50 per child</option><option value="2:1">2:1 lesson - £25 per child</option><option value="1:1">1:1 lesson - £40 per child</option></select>
+                </label>
+                <button class="portal-remove-button" id="removeLessonBtn" type="button">Remove second lesson</button>
+              </fieldset>
               <fieldset class="portal-stage-editor" id="stageChecklistEditor" data-editor-mode="progress" hidden>
                 <legend>Swim England requirements</legend>
                 <div class="portal-stage-editor-head">
@@ -423,6 +442,6 @@
     <a href="mailto:barnetpremierswim@gmail.com">Need help?</a>
   </footer>
 
-  <script type="module" src="portal.js?v=20261221-3"></script>
+  <script type="module" src="portal.js?v=20261222-1"></script>
 </body>
 </html>

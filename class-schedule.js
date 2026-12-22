@@ -28,21 +28,42 @@ export const formatLessonTime = value => {
   return `${Number(hour) % 12 || 12}:${minute} ${Number(hour) >= 12 ? 'PM' : 'AM'}`;
 };
 
+export const swimmerLessons = swimmer => [
+  { lessonId: 'primary', lessonDay: swimmer.lessonDay, lessonTime: swimmer.lessonTime, instructor: swimmer.instructor },
+  ...(swimmer.additionalLesson ? [{ ...swimmer.additionalLesson, lessonId: 'additional' }] : [])
+];
+
+export const validateAdditionalLesson = (primary, additional) => {
+  if (!additional) return;
+  if (!additional.instructor || !lessonTimesForDay(additional.lessonDay).includes(normalizeLessonTime(additional.lessonTime))) {
+    throw Object.assign(new Error('Choose an instructor, day and start time for the second lesson.'), { name: 'LessonValidationError' });
+  }
+  if (primary.lessonDay === additional.lessonDay && normalizeLessonTime(primary.lessonTime) === normalizeLessonTime(additional.lessonTime)) {
+    throw Object.assign(new Error('The two lessons must have different days or start times.'), { name: 'LessonValidationError' });
+  }
+};
+
 export const buildLessonClasses = swimmers => {
   const groups = new Map();
   const unassigned = [];
   for (const swimmer of swimmers) {
     if (swimmer.archived) continue;
-    const time = normalizeLessonTime(swimmer.lessonTime);
-    if (!lessonTimesForDay(swimmer.lessonDay).includes(time) || !swimmer.instructor) {
-      unassigned.push(swimmer);
-      continue;
+    let assigned = false;
+    const slots = new Set();
+    for (const lesson of swimmerLessons(swimmer)) {
+      const time = normalizeLessonTime(lesson.lessonTime);
+      if (!lessonTimesForDay(lesson.lessonDay).includes(time) || !lesson.instructor) continue;
+      const slot = JSON.stringify([lesson.lessonDay, time]);
+      if (slots.has(slot)) continue;
+      slots.add(slot);
+      assigned = true;
+      const key = JSON.stringify([lesson.lessonDay, time, lesson.instructor]);
+      if (!groups.has(key)) groups.set(key, {
+        day: lesson.lessonDay, time, instructor: lesson.instructor, swimmers: []
+      });
+      groups.get(key).swimmers.push({ ...swimmer, ...lesson, lessonTime: time });
     }
-    const key = JSON.stringify([swimmer.lessonDay, time, swimmer.instructor]);
-    if (!groups.has(key)) groups.set(key, {
-      day: swimmer.lessonDay, time, instructor: swimmer.instructor, swimmers: []
-    });
-    groups.get(key).swimmers.push(swimmer);
+    if (!assigned) unassigned.push(swimmer);
   }
   const compareNames = (a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'en-GB', { sensitivity: 'base' });
   for (const group of groups.values()) group.swimmers.sort(compareNames);

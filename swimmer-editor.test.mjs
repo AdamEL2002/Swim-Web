@@ -3,12 +3,13 @@ import fs from 'node:fs';
 import test from 'node:test';
 import vm from 'node:vm';
 import { ageInMonths } from './attendance.js';
+import { validateAdditionalLesson } from './class-schedule.js';
 
 const source = fs.readFileSync(new URL('./portal.js', import.meta.url), 'utf8');
 const start = source.indexOf("swimmerForm.addEventListener('submit'");
 const submitSource = source.slice(start, source.indexOf('onAuthStateChanged(auth,', start));
 
-const editor = (mode, values, { pass = false, fail = false, privateReady = false } = {}) => {
+const editor = (mode, values, { pass = false, fail = false, privateReady = false, hasAdditionalLesson = false } = {}) => {
   let submitHandler;
   const writes = [];
   const button = { disabled: false };
@@ -42,6 +43,7 @@ const editor = (mode, values, { pass = false, fail = false, privateReady = false
     }),
     financeReady: true, lessonTypes: { group: {}, '2:1': {}, '1:1': {} },
     privateReady, ageInMonths: date => ageInMonths(date, '2026-12-19'), londonDate: () => '2026-12-19',
+    hasAdditionalLesson, validateAdditionalLesson,
     loadAdminData: async () => { calls.refreshed++; },
     swimmerEditorDialog: { close: () => { calls.closed++; } },
     returnToSwimmers: () => { calls.returned++; },
@@ -148,6 +150,63 @@ test('future birth dates block the entire batch', async () => {
   assert.equal(view.context.swimmerEditorNotice.hidden, false);
 });
 
+test('second lesson details and its fee are saved in their correct collections', async () => {
+  const view = editor('details', {
+    swimmerId: 'child', name: 'Amelia', parentUid: 'parent', instructor: 'Adam',
+    lessonDay: 'Monday', lessonTime: '15:45', lessonType: 'group',
+    additionalInstructor: 'Victoria', additionalLessonDay: 'Thursday', additionalLessonTime: '16:15', additionalLessonType: '1:1'
+  }, { hasAdditionalLesson: true });
+  await view.submit();
+  const shared = view.writes.find(write => write.ref.path === 'swimmers/child').data;
+  const finance = view.writes.find(write => write.ref.path === 'swimmerFinance/child').data;
+  assert.equal(shared.additionalLesson.lessonDay, 'Thursday');
+  assert.equal(shared.additionalLesson.instructor, 'Victoria');
+  assert.ok(!('lessonType' in shared.additionalLesson));
+  assert.equal(finance.additionalLessonType, '1:1');
+});
+
+test('overlapping second lessons do not write any changes', async () => {
+  const view = editor('details', {
+    swimmerId: 'child', name: 'Amelia', parentUid: 'parent', instructor: 'Adam',
+    lessonDay: 'Monday', lessonTime: '15:45', lessonType: 'group',
+    additionalInstructor: 'Victoria', additionalLessonDay: 'Monday', additionalLessonTime: '15:45', additionalLessonType: 'group'
+  }, { hasAdditionalLesson: true });
+  await view.submit();
+  assert.equal(view.writes.length, 0);
+  assert.ok(view.context.swimmerEditorNotice.textContent.includes('different days or start times'));
+});
+
+test('removing the second lesson clears its schedule and financial category', async () => {
+  const view = editor('details', {
+    swimmerId: 'child', name: 'Amelia', parentUid: 'parent', instructor: 'Adam',
+    lessonDay: 'Monday', lessonTime: '15:45', lessonType: 'group'
+  });
+  await view.submit();
+  assert.equal(view.writes.find(write => write.ref.path === 'swimmers/child').data.additionalLesson, null);
+  assert.equal(view.writes.find(write => write.ref.path === 'swimmerFinance/child').data.additionalLessonType, null);
+});
+
+test('second-lesson controls are disabled when absent or editing progress', () => {
+  const controls = [{ name: 'additionalInstructor' }, { name: 'additionalLessonType' }];
+  const fields = { querySelectorAll: () => controls };
+  const add = {};
+  const context = vm.createContext({ hasAdditionalLesson: false, editorMode: 'details', financeReady: true,
+    document: { getElementById: id => id === 'additionalLessonFields' ? fields : add } });
+  const begin = source.indexOf('const updateAdditionalLessonControls =');
+  vm.runInContext(source.slice(begin, source.indexOf("document.getElementById('addLessonBtn').addEventListener", begin)) + '\nglobalThis.update = updateAdditionalLessonControls;', context);
+  context.update();
+  assert.equal(fields.hidden, true);
+  assert.ok(controls.every(control => control.disabled));
+  context.hasAdditionalLesson = true;
+  context.update();
+  assert.equal(fields.hidden, false);
+  assert.ok(controls.every(control => !control.disabled));
+  context.editorMode = 'progress';
+  context.update();
+  assert.equal(fields.hidden, true);
+  assert.ok(controls.every(control => control.disabled));
+});
+
 test('returning from a popup preserves the current page and from details returns to the originating class', () => {
   const calls = [];
   const context = vm.createContext({
@@ -177,7 +236,8 @@ test('editor modes hide and disable unrelated required controls', () => {
   const context = vm.createContext({
     swimmerForm: { querySelectorAll: () => [details, progress, checklist], querySelector: () => ({}) },
     stageChecklistEditor: checklist, editorReturnView: 'classes', financeReady: true, privateReady: false,
-    swimmerEditorNotice: {}, document: { getElementById: id => nodes[id] }
+    swimmerEditorNotice: {}, document: { getElementById: id => nodes[id] },
+    updateAdditionalLessonControls() {}
   });
   const begin = source.indexOf('const configureSwimmerEditor =');
   vm.runInContext(source.slice(begin, source.indexOf('const resetSwimmerEditor =', begin))

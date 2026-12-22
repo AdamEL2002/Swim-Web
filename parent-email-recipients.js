@@ -1,4 +1,4 @@
-import { buildLessonClasses } from './class-schedule.js';
+import { buildLessonClasses } from './class-schedule.js?v=20261222-1';
 
 export const getParentEmailRecipients = (parents, swimmers, { day = '', classKey = '' } = {}) => {
   const { classes } = buildLessonClasses(swimmers);

@@ -27,10 +27,10 @@ import {
   writeBatch
 } from 'https://www.gstatic.com/firebasejs/13.0.0/firebase-firestore.js';
 import { firebaseConfig } from './firebase-config.js';
-import { buildLessonClasses, formatLessonTime, lessonTimesForDay, normalizeLessonTime } from './class-schedule.js?v=20261130-1';
-import { calculateLessonFinancials, lessonTypes } from './lesson-financials.js?v=20261130-3';
-import { getParentEmailRecipients } from './parent-email-recipients.js?v=20261207-1';
-import { parentIdsForLessons } from './parent-directory.js?v=20261221-1';
+import { buildLessonClasses, formatLessonTime, lessonTimesForDay, normalizeLessonTime, swimmerLessons, validateAdditionalLesson } from './class-schedule.js?v=20261222-1';
+import { calculateLessonFinancials, lessonTypes } from './lesson-financials.js?v=20261222-1';
+import { getParentEmailRecipients } from './parent-email-recipients.js?v=20261222-1';
+import { parentIdsForLessons } from './parent-directory.js?v=20261222-1';
 import { londonDate, attendanceDay, canMarkAttendance, latestLessonDate, formatAttendanceDate, ageInMonths, formatAge } from './attendance.js?v=20261219-1';
 import {
   stageOutcomeId,
@@ -71,6 +71,7 @@ const swimmerEditorDialog = document.getElementById('swimmerEditorDialog');
 const swimmerEditorNotice = document.getElementById('swimmerEditorNotice');
 const swimmerSaveStatus = document.getElementById('swimmerSaveStatus');
 let editorMode = 'new';
+let hasAdditionalLesson = false;
 let editorReturnView = 'swimmers';
 let editorReturnScroll = 0;
 let editingSwimmerData = null;
@@ -258,6 +259,40 @@ const populateLessonTimes = (value = '', preserveExisting = false) => {
   }
 };
 
+const populateAdditionalLessonTimes = (value = '', preserveExisting = false) => {
+  const select = swimmerForm.elements.additionalLessonTime;
+  const times = lessonTimesForDay(swimmerForm.elements.additionalLessonDay.value);
+  select.replaceChildren(new Option('Select a time', ''));
+  times.forEach(time => select.add(new Option(formatLessonTime(time), time)));
+  const normalized = normalizeLessonTime(value);
+  if (times.includes(normalized)) select.value = normalized;
+  else if (preserveExisting && value) { select.add(new Option(`${value} (current)`, value)); select.value = value; }
+};
+
+const updateAdditionalLessonControls = () => {
+  const visible = hasAdditionalLesson && editorMode !== 'progress';
+  const fields = document.getElementById('additionalLessonFields');
+  fields.hidden = !visible;
+  fields.querySelectorAll('input, select, button').forEach(control => {
+    control.disabled = !visible || (control.name === 'additionalLessonType' && !financeReady);
+  });
+  document.getElementById('addLessonBtn').hidden = hasAdditionalLesson || editorMode === 'progress';
+};
+
+document.getElementById('addLessonBtn').addEventListener('click', () => {
+  hasAdditionalLesson = true;
+  updateAdditionalLessonControls();
+  swimmerForm.elements.additionalInstructor.focus();
+});
+document.getElementById('removeLessonBtn').addEventListener('click', () => {
+  hasAdditionalLesson = false;
+  updateAdditionalLessonControls();
+  document.getElementById('addLessonBtn').focus();
+});
+swimmerForm.elements.additionalLessonDay.addEventListener('change', () => {
+  populateAdditionalLessonTimes(swimmerForm.elements.additionalLessonTime.value);
+});
+
 swimmerForm.elements.lessonDay.addEventListener('change', () => {
   populateLessonTimes(swimmerForm.elements.lessonTime.value);
 });
@@ -269,9 +304,11 @@ const filterSwimmers = () => {
   const instructor = document.getElementById('swimmerInstructorFilter').value;
   const sort = document.getElementById('swimmerSort').value;
   rows.forEach(row => {
+    const swimmer = adminSwimmers.find(item => item.id === row.dataset.swimmerId);
     row.hidden = row.hidden
-      || (Boolean(day) && !matchingChoices(row.dataset.day, lessonDays).includes(day))
-      || (Boolean(instructor) && !matchingChoices(row.dataset.instructor, instructors).includes(instructor));
+      || Boolean((day || instructor) && !swimmerLessons(swimmer || {}).some(lesson =>
+        (!day || matchingChoices(lesson.lessonDay, lessonDays).includes(day))
+        && (!instructor || matchingChoices(lesson.instructor, instructors).includes(instructor))));
   });
   const compareNames = (a, b) => a.dataset.name.localeCompare(b.dataset.name, 'en-GB', { sensitivity: 'base' });
   rows.sort((a, b) => {
@@ -526,12 +563,14 @@ const configureSwimmerEditor = mode => {
     : editorReturnView === 'classes' ? 'Back to lessons' : 'Back to swimmers';
   swimmerForm.querySelector('[type="submit"]').textContent = mode === 'details' ? 'Save details' : mode === 'new' ? 'Add swimmer' : 'Save progress';
   swimmerEditorNotice.hidden = true;
+  updateAdditionalLessonControls();
 };
 
 const resetSwimmerEditor = () => {
   swimmerForm.hidden = true;
   swimmerFormHome.prepend(swimmerForm);
   swimmerForm.reset();
+  hasAdditionalLesson = false;
   activeStageProgress = {};
   activeStageCompletions = {};
   editingSwimmerData = null;
@@ -574,6 +613,12 @@ const openSwimmerEditor = async (id, mode = 'progress') => {
     populateLessonTimes(swimmer.lessonTime || '', true);
     const savedType = swimmerFinance[swimmerDoc.id]?.lessonType;
     swimmerForm.elements.lessonType.value = financeReady ? (Object.hasOwn(lessonTypes, savedType) ? savedType : 'group') : '';
+    hasAdditionalLesson = Boolean(swimmer.additionalLesson);
+    setExistingChoice(swimmerForm.elements.additionalInstructor, swimmer.additionalLesson?.instructor, instructors);
+    setExistingChoice(swimmerForm.elements.additionalLessonDay, swimmer.additionalLesson?.lessonDay, lessonDays);
+    populateAdditionalLessonTimes(swimmer.additionalLesson?.lessonTime || '', true);
+    const additionalType = swimmer.additionalLesson ? swimmerFinance[id]?.additionalLessonType : 'group';
+    swimmerForm.elements.additionalLessonType.value = Object.hasOwn(lessonTypes, additionalType) ? additionalType : 'group';
     renderStageEditor(swimmer.stage || '');
     swimmerForm.elements.latestNote.value = swimmer.latestNote || '';
     document.getElementById('swimmerFormTitle').textContent = mode === 'progress' ? `Progress: ${swimmer.name}` : `Update details: ${swimmer.name}`;
@@ -593,7 +638,9 @@ const openSwimmerEditor = async (id, mode = 'progress') => {
 };
 
 const renderClasses = () => {
-  const { classes, unassigned } = buildLessonClasses(adminSwimmers);
+  const built = buildLessonClasses(adminSwimmers);
+  const classes = currentRole === 'instructor' ? built.classes.filter(group => group.instructor === currentInstructor) : built.classes;
+  const unassigned = currentRole === 'instructor' ? [] : built.unassigned;
   const day = document.getElementById('classDayFilter').value;
   const instructor = document.getElementById('classInstructorFilter').value;
   const filtered = classes.filter(group => (!day || group.day === day) && (!instructor || group.instructor === instructor));
@@ -604,13 +651,13 @@ const renderClasses = () => {
       ${currentRole === 'admin' ? `<button class="portal-preview-button" type="button" data-class-edit="${escapeHtml(swimmer.id)}" data-class-action="details">${unassigned ? 'Set lesson details' : 'Update details'}</button>` : ''}
     </span>
     ${formatAge(swimmer.ageMonths) ? `<small class="portal-class-age" title="Age calculated ${escapeHtml(swimmer.ageCalculatedOn || '')}">${escapeHtml(formatAge(swimmer.ageMonths))} old${swimmer.ageCalculatedOn && swimmer.ageCalculatedOn !== londonDate() ? ` (as of ${escapeHtml(formatAttendanceDate(swimmer.ageCalculatedOn))})` : ''}</small>` : ''}
-    ${!unassigned ? `<div class="portal-attendance-row" data-attendance-swimmer="${escapeHtml(swimmer.id)}"><span role="status">Loading attendance...</span></div>` : ''}
+    ${!unassigned ? `<div class="portal-attendance-row" data-attendance-swimmer="${escapeHtml(swimmer.id)}" data-lesson-id="${swimmer.lessonId}"><span role="status">Loading attendance...</span></div>` : ''}
   </li>`;
   document.getElementById('classList').innerHTML = lessonDays
     .filter(lessonDay => !day || lessonDay === day)
     .map(lessonDay => {
       const groups = filtered.filter(group => group.day === lessonDay);
-      const total = classes.filter(group => group.day === lessonDay).reduce((count, group) => count + group.swimmers.length, 0);
+      const total = new Set(classes.filter(group => group.day === lessonDay).flatMap(group => group.swimmers.map(swimmer => swimmer.id))).size;
       const shown = groups.reduce((count, group) => count + group.swimmers.length, 0);
       const times = [...new Set(groups.map(group => group.time))];
       return `<section class="portal-class-day">
@@ -645,6 +692,13 @@ const attendanceDots = records => records.length ? records.slice().reverse().map
   return `<span class="attendance-dot is-${record.status === 'present' ? 'present' : 'absent'}" title="${escapeHtml(label)}" aria-label="${escapeHtml(label)}">${record.status === 'present' ? '&#10003;' : '&#10005;'}</span>`;
 }).join('') : '<small>No attendance recorded</small>';
 
+const attendanceLesson = row => {
+  const swimmer = adminSwimmers.find(item => item.id === row.dataset.attendanceSwimmer);
+  const lessonId = row.dataset.lessonId || 'primary';
+  const lesson = swimmer && swimmerLessons(swimmer).find(item => item.lessonId === lessonId);
+  return { swimmer, lesson, register: lessonId === 'additional' ? 'additionalAttendance' : 'attendance', key: `${row.dataset.attendanceSwimmer}:${lessonId}` };
+};
+
 const refreshAttendanceRows = async () => {
   const version = ++attendanceRenderVersion;
   const uid = auth.currentUser?.uid;
@@ -652,12 +706,12 @@ const refreshAttendanceRows = async () => {
   attendanceDateInput.max = londonDate();
   await Promise.all(Array.from(document.querySelectorAll('[data-attendance-swimmer]')).map(async row => {
     const id = row.dataset.attendanceSwimmer;
-    const swimmer = adminSwimmers.find(item => item.id === id);
-    const markable = swimmer && canMarkAttendance(date, swimmer.lessonDay);
+    const { swimmer, lesson, register } = attendanceLesson(row);
+    const markable = lesson && canMarkAttendance(date, lesson.lessonDay);
     try {
       const [recent, selected] = await Promise.all([
-        getDocs(query(collection(db, 'swimmers', id, 'attendance'), orderBy('date', 'desc'), limit(5))),
-        markable ? getDoc(doc(db, 'swimmers', id, 'attendance', date)) : Promise.resolve(null)
+        getDocs(query(collection(db, 'swimmers', id, register), orderBy('date', 'desc'), limit(5))),
+        markable ? getDoc(doc(db, 'swimmers', id, register, date)) : Promise.resolve(null)
       ]);
       if (version !== attendanceRenderVersion || uid !== auth.currentUser?.uid || !row.isConnected) return;
       const records = recent.docs.map(item => item.data());
@@ -667,7 +721,7 @@ const refreshAttendanceRows = async () => {
           <button type="button" class="portal-edit-button" data-attendance-status="present" aria-pressed="${status === 'present'}">Present</button>
           <button type="button" class="portal-edit-button" data-attendance-status="absent" aria-pressed="${status === 'absent'}">Absent</button>
           ${status ? '<button type="button" class="portal-text-button" data-attendance-status="clear">Clear</button>' : '<small>Not marked</small>'}
-        </div>` : `<small>Choose a past or current ${escapeHtml(swimmer.lessonDay)} to mark attendance.</small>`}
+        </div>` : `<small>Choose a past or current ${escapeHtml(lesson?.lessonDay || '')} to mark attendance.</small>`}
         <span class="portal-attendance-status" role="status" aria-live="polite"></span>`;
     } catch (error) {
       if (version !== attendanceRenderVersion || uid !== auth.currentUser?.uid) return;
@@ -689,19 +743,19 @@ document.getElementById('classList').addEventListener('click', async event => {
   const row = button.closest('[data-attendance-swimmer]');
   const id = row.dataset.attendanceSwimmer;
   const date = attendanceDateInput.value;
-  const swimmer = adminSwimmers.find(item => item.id === id);
-  if (!swimmer || !canMarkAttendance(date, swimmer.lessonDay) || attendanceWrites.has(id)) return;
-  attendanceWrites.add(id);
+  const { swimmer, lesson, register, key } = attendanceLesson(row);
+  if (!lesson || !canMarkAttendance(date, lesson.lessonDay) || attendanceWrites.has(key)) return;
+  attendanceWrites.add(key);
   row.querySelectorAll('button').forEach(control => { control.disabled = true; });
   const notice = row.querySelector('.portal-attendance-status');
   notice.textContent = 'Saving...';
   try {
-    const ref = doc(db, 'swimmers', id, 'attendance', date);
+    const ref = doc(db, 'swimmers', id, register, date);
     if (button.dataset.attendanceStatus === 'clear') {
       await deleteDoc(ref);
     } else {
       await setDoc(ref, {
-        date, lessonDay: swimmer.lessonDay, status: button.dataset.attendanceStatus,
+        date, lessonDay: lesson.lessonDay, status: button.dataset.attendanceStatus,
         updatedBy: auth.currentUser.uid, updatedAt: serverTimestamp()
       });
     }
@@ -710,16 +764,19 @@ document.getElementById('classList').addEventListener('click', async event => {
   } catch (error) {
     notice.textContent = 'Not saved. Please check your connection and try again.';
   } finally {
-    attendanceWrites.delete(id);
+    attendanceWrites.delete(key);
     row.querySelectorAll('button').forEach(control => { control.disabled = false; });
   }
 });
 
 const loadInstructorData = async () => {
   const uid = auth.currentUser?.uid;
-  const snapshot = await getDocs(query(collection(db, 'swimmers'), where('instructor', '==', currentInstructor)));
+  const snapshots = await Promise.all([
+    getDocs(query(collection(db, 'swimmers'), where('instructor', '==', currentInstructor))),
+    getDocs(query(collection(db, 'swimmers'), where('additionalLesson.instructor', '==', currentInstructor)))
+  ]);
   if (uid !== auth.currentUser?.uid || currentRole !== 'instructor') return;
-  adminSwimmers = snapshot.docs.map(item => ({ ...item.data(), id: item.id })).filter(item => !item.archived);
+  adminSwimmers = [...new Map(snapshots.flatMap(snapshot => snapshot.docs).map(item => [item.id, { ...item.data(), id: item.id }])).values()].filter(item => !item.archived);
   renderClasses();
 };
 
@@ -738,6 +795,7 @@ const renderFinancials = () => {
   const summary = document.getElementById('financialsSummary');
   const days = document.getElementById('financialsDays');
   swimmerForm.elements.lessonType.disabled = !financeReady || editorMode === 'progress';
+  updateAdditionalLessonControls();
   if (financeReady && !swimmerForm.elements.lessonType.value) {
     const type = swimmerFinance[swimmerForm.elements.swimmerId.value]?.lessonType;
     swimmerForm.elements.lessonType.value = Object.hasOwn(lessonTypes, type) ? type : 'group';
@@ -760,9 +818,9 @@ const renderFinancials = () => {
     <p>${unassigned.length} unassigned ${unassigned.length === 1 ? 'child excluded' : 'children excluded'}</p>`;
   days.innerHTML = totals.map(day => `<article class="portal-finance-day">
     <h3>${day.day}</h3>
-    <p>${day.children} ${day.children === 1 ? 'child' : 'children'} assigned</p>
+    <p>${day.children} ${day.children === 1 ? 'child' : 'children'} assigned &middot; ${day.bookings} lesson bookings</p>
     <table>
-      <thead><tr><th scope="col">Lesson type</th><th scope="col">Children</th><th scope="col">Income</th></tr></thead>
+      <thead><tr><th scope="col">Lesson type</th><th scope="col">Bookings</th><th scope="col">Income</th></tr></thead>
       <tbody>${Object.entries(lessonTypes).map(([type, detail]) => `<tr><th scope="row">${detail.label}<small>${money(detail.pricePence)} each</small>${type !== 'group' && day.names[type].length ? `<small>${escapeHtml(day.names[type].join(', '))}</small>` : ''}</th><td>${day.counts[type]}</td><td>${money(day.counts[type] * detail.pricePence)}</td></tr>`).join('')}</tbody>
     </table>
     <dl class="portal-finance-breakdown">
@@ -956,7 +1014,7 @@ const swimmerCardMarkup = data => {
     <article class="portal-swimmer-card">
       <div class="portal-swimmer-head">
         <div>
-          <p class="portal-eyebrow">${escapeHtml(data.lessonDay || 'BPSwim swimmer')}</p>
+          <p class="portal-eyebrow">${escapeHtml([...new Set(swimmerLessons(data).map(lesson => lesson.lessonDay).filter(Boolean))].join(' & ') || 'BPSwim swimmer')}</p>
           <h2>${escapeHtml(data.name)}</h2>
         </div>
         <span class="portal-stage">${escapeHtml(data.stage)}</span>
@@ -1025,7 +1083,7 @@ const swimmerChoiceMarkup = (data, index) => {
   return `
     <button class="portal-swimmer-choice" type="button" data-swimmer-choice="${index}">
       <span>
-        <small>${escapeHtml(data.lessonDay || 'BPSwim swimmer')}</small>
+        <small>${escapeHtml([...new Set(swimmerLessons(data).map(lesson => lesson.lessonDay).filter(Boolean))].join(' & ') || 'BPSwim swimmer')}</small>
         <strong>${escapeHtml(data.name)}</strong>
         <span>${escapeHtml(data.stage)} &middot; ${progress}% progress</span>
       </span>
@@ -1405,13 +1463,15 @@ const loadAdminData = async () => {
     const parentUid = swimmer.parentIds?.[0] || '';
     const day = normalizedChoice(swimmer.lessonDay, lessonDays);
     const instructor = normalizedChoice(swimmer.instructor, instructors);
-    return `<article class="portal-admin-row" data-name="${escapeHtml(swimmer.name)}" data-day="${escapeHtml(day)}" data-instructor="${escapeHtml(instructor)}" data-search="${escapeHtml(`${swimmer.name || ''} ${swimmer.stage || ''} ${day} ${instructor}`)}">
+    const scheduleSearch = swimmerLessons(swimmer).map(lesson => `${lesson.lessonDay || ''} ${lesson.instructor || ''} ${formatLessonTime(lesson.lessonTime)}`).join(' ');
+    return `<article class="portal-admin-row" data-swimmer-id="${escapeHtml(swimmerDoc.id)}" data-name="${escapeHtml(swimmer.name)}" data-day="${escapeHtml(day)}" data-instructor="${escapeHtml(instructor)}" data-search="${escapeHtml(`${swimmer.name || ''} ${swimmer.stage || ''} ${scheduleSearch}`)}">
       <div>
         <div class="portal-swimmer-name-row">
           <strong>${escapeHtml(swimmer.name)}</strong>${copyNameMarkup(swimmer.name)}
         </div>
         <span>${escapeHtml(swimmer.stage)} · ${escapeHtml(day || 'Day not set')}${swimmer.lessonTime ? ` &middot; ${escapeHtml(formatLessonTime(swimmer.lessonTime))}` : ''}</span>
         <span>${escapeHtml(instructor || 'Instructor not set')}</span>
+        ${swimmer.additionalLesson ? `<span>Second lesson: ${escapeHtml(swimmer.additionalLesson.lessonDay)} &middot; ${escapeHtml(formatLessonTime(swimmer.additionalLesson.lessonTime))} &middot; ${escapeHtml(swimmer.additionalLesson.instructor)}</span>` : ''}
         <details class="portal-attendance-history" data-attendance-history="${escapeHtml(swimmerDoc.id)}">
           <summary>Attendance history</summary>
           <div></div>
@@ -1436,11 +1496,14 @@ const loadAdminData = async () => {
       const target = details.querySelector('div');
       target.textContent = 'Loading attendance...';
       try {
-        const history = await getDocs(query(collection(db, 'swimmers', details.dataset.attendanceHistory, 'attendance'), orderBy('date', 'desc')));
+        const histories = await Promise.all(['attendance', 'additionalAttendance'].map(register =>
+          getDocs(query(collection(db, 'swimmers', details.dataset.attendanceHistory, register), orderBy('date', 'desc')))
+            .then(snapshot => snapshot.docs.map(item => ({ ...item.data(), register })))
+        ));
         if (currentRole !== 'admin') return;
-        target.innerHTML = history.empty ? '<p>No attendance recorded.</p>' : `<ul>${history.docs.map(item => {
-          const record = item.data();
-          return `<li>${attendanceDots([record])}<span>${escapeHtml(formatAttendanceDate(record.date))} &middot; ${record.status === 'present' ? 'Present' : 'Absent'}</span></li>`;
+        const history = histories.flat().sort((a, b) => b.date.localeCompare(a.date));
+        target.innerHTML = !history.length ? '<p>No attendance recorded.</p>' : `<ul>${history.map(record => {
+          return `<li>${attendanceDots([record])}<span>${escapeHtml(formatAttendanceDate(record.date))} &middot; ${record.register === 'additionalAttendance' ? 'Lesson 2' : 'Lesson 1'} &middot; ${record.status === 'present' ? 'Present' : 'Absent'}</span></li>`;
         }).join('')}</ul>`;
       } catch (error) { target.textContent = 'History could not be loaded. Close and reopen to retry.'; }
       finally { loading = false; }
@@ -1516,6 +1579,8 @@ document.getElementById('newSwimmerBtn').addEventListener('click', () => {
   showAdminView('swimmers');
   swimmerForm.reset();
   swimmerForm.elements.dateOfBirth.max = londonDate();
+  hasAdditionalLesson = false;
+  populateAdditionalLessonTimes();
   populateLessonTimes();
   swimmerForm.elements.lessonType.value = financeReady ? 'group' : '';
   activeStageProgress = {};
@@ -1591,6 +1656,9 @@ swimmerForm.addEventListener('submit', async event => {
     const swimmerData = { updatedBy: auth.currentUser.uid };
 
     if (mode !== 'progress') {
+      if (hasAdditionalLesson && !financeReady) {
+        throw Object.assign(new Error('Financial data is unavailable. Refresh the portal before saving a second lesson.'), { name: 'LessonValidationError' });
+      }
       const parentUid = data.get('parentUid');
       const previousParents = editingSwimmerData?.parentIds || [];
       Object.assign(swimmerData, {
@@ -1601,6 +1669,13 @@ swimmerForm.addEventListener('submit', async event => {
         lessonTime: data.get('lessonTime').trim(),
         detailsUpdatedAt: serverTimestamp()
       });
+      const additionalLesson = hasAdditionalLesson ? {
+        instructor: data.get('additionalInstructor').trim(),
+        lessonDay: data.get('additionalLessonDay').trim(),
+        lessonTime: data.get('additionalLessonTime').trim()
+      } : null;
+      validateAdditionalLesson(swimmerData, additionalLesson);
+      swimmerData.additionalLesson = additionalLesson;
     }
     if (mode !== 'details') {
       captureStageChecklist();
@@ -1641,8 +1716,10 @@ swimmerForm.addEventListener('submit', async event => {
     if (mode !== 'progress' && financeReady && !swimmerForm.elements.lessonType.disabled) {
       const lessonType = data.get('lessonType');
       if (!Object.hasOwn(lessonTypes, lessonType)) throw new Error('Invalid lesson type');
+      const additionalLessonType = hasAdditionalLesson ? data.get('additionalLessonType') : null;
+      if (hasAdditionalLesson && !Object.hasOwn(lessonTypes, additionalLessonType)) throw new Error('Invalid second lesson type');
       batch.set(doc(db, 'swimmerFinance', swimmerRef.id), {
-        lessonType, updatedAt: serverTimestamp(), updatedBy: auth.currentUser.uid
+        lessonType, additionalLessonType, updatedAt: serverTimestamp(), updatedBy: auth.currentUser.uid
       }, { merge: true });
     }
     await batch.commit();
@@ -1660,7 +1737,7 @@ swimmerForm.addEventListener('submit', async event => {
       : mode === 'new' ? `${name} has been added.` : `Progress saved for ${name}.`;
     showSwimmerSaved(message + (refreshFailed ? ' Refresh the portal to reload the list.' : ''));
   } catch (error) {
-    swimmerEditorNotice.textContent = 'The changes could not be saved. Please check your connection and try again.';
+    swimmerEditorNotice.textContent = error.name === 'LessonValidationError' ? error.message : 'The changes could not be saved. Please check your connection and try again.';
     swimmerEditorNotice.hidden = false;
     swimmerEditorNotice.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   } finally {
