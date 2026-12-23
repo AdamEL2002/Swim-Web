@@ -1864,6 +1864,7 @@ swimmerForm.addEventListener('submit', async event => {
 });
 
 onAuthStateChanged(auth, async user => {
+  document.getElementById('dashboardHeading').hidden = true;
   if (swimmerPreviewDialog.open) swimmerPreviewDialog.close();
   swimmerPreviewContent.replaceChildren();
   document.getElementById('swimmerCards').replaceChildren();
@@ -1954,6 +1955,7 @@ onAuthStateChanged(auth, async user => {
       return;
     }
     currentRole = role;
+    document.getElementById('dashboardHeading').hidden = role !== 'parent';
     document.querySelectorAll('[data-admin-only]').forEach(element => { element.hidden = role !== 'admin'; });
     if (role === 'admin') {
       adminPanel.hidden = false;
