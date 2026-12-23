@@ -75,3 +75,12 @@ export const buildLessonClasses = swimmers => {
   );
   return { classes, unassigned: unassigned.sort(compareNames) };
 };
+
+export const countLessonSwimmers = swimmers => {
+  const current = swimmers.filter(swimmer => !swimmer.archived);
+  const { classes } = buildLessonClasses(current);
+  return {
+    active: new Set(classes.flatMap(group => group.swimmers.map(swimmer => swimmer.id))).size,
+    total: new Set(current.map(swimmer => swimmer.id)).size
+  };
+};

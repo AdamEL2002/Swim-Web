@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { buildLessonClasses, formatLessonTime, lessonTimesForDay, normalizeLessonTime, validateAdditionalLesson } from './class-schedule.js';
+import { buildLessonClasses, countLessonSwimmers, formatLessonTime, lessonTimesForDay, normalizeLessonTime, validateAdditionalLesson } from './class-schedule.js';
 
 test('5:45 PM is available on Monday only', () => {
   assert.deepEqual(lessonTimesForDay('Monday'), ['15:45', '16:15', '16:45', '17:15', '17:45']);
@@ -70,4 +70,12 @@ test('two lessons on one day are allowed but overlapping bookings are rejected',
   assert.throws(() => validateAdditionalLesson(primary, { lessonDay: 'Thursday', lessonTime: '', instructor: 'Adam' }), /second lesson/);
   const { classes } = buildLessonClasses([{ ...primary, id: 'a', additionalLesson: { ...primary, instructor: 'Victoria' } }]);
   assert.equal(classes.length, 1);
+});
+
+test('active counts include assigned children once and totals include unassigned but not removed profiles', () => {
+  const primary = { id: 'a', lessonDay: 'Monday', lessonTime: '15:45', instructor: 'Adam' };
+  const secondOnly = { id: 'b', additionalLesson: { lessonDay: 'Thursday', lessonTime: '16:15', instructor: 'Victoria' } };
+  const twoLessons = { ...primary, additionalLesson: { lessonDay: 'Thursday', lessonTime: '16:15', instructor: 'Victoria' } };
+  assert.deepEqual(countLessonSwimmers([twoLessons, secondOnly, { id: 'unassigned' }, { ...primary, id: 'removed', archived: true }]), { active: 2, total: 3 });
+  assert.deepEqual(countLessonSwimmers([]), { active: 0, total: 0 });
 });

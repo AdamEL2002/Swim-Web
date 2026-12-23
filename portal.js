@@ -27,7 +27,7 @@ import {
   writeBatch
 } from 'https://www.gstatic.com/firebasejs/13.0.0/firebase-firestore.js';
 import { firebaseConfig } from './firebase-config.js';
-import { buildLessonClasses, formatLessonTime, lessonTimesForDay, normalizeLessonTime, swimmerLessons, validateAdditionalLesson } from './class-schedule.js?v=20261222-1';
+import { buildLessonClasses, countLessonSwimmers, formatLessonTime, lessonTimesForDay, normalizeLessonTime, swimmerLessons, validateAdditionalLesson } from './class-schedule.js?v=20261223-1';
 import { calculateLessonFinancials, lessonTypes } from './lesson-financials.js?v=20261222-1';
 import { getParentEmailRecipients } from './parent-email-recipients.js?v=20261222-1';
 import { parentIdsForLessons } from './parent-directory.js?v=20261222-1';
@@ -639,6 +639,12 @@ const openSwimmerEditor = async (id, mode = 'progress') => {
 
 const renderClasses = () => {
   const built = buildLessonClasses(adminSwimmers);
+  if (currentRole === 'admin') {
+    const counts = countLessonSwimmers(adminSwimmers);
+    const label = `Active swimmers (${counts.active}) | Total swimmers (${counts.total})`;
+    document.getElementById('adminSwimmerCount').textContent = label;
+    document.getElementById('swimmerDirectoryCount').textContent = label;
+  }
   const classes = currentRole === 'instructor' ? built.classes.filter(group => group.instructor === currentInstructor) : built.classes;
   const unassigned = currentRole === 'instructor' ? [] : built.unassigned;
   const day = document.getElementById('classDayFilter').value;
@@ -1372,7 +1378,6 @@ const loadAdminData = async () => {
   emailParents = activeParentDocs.map(parent => ({ ...parent.data(), id: parent.id }));
   updateEmailRecipients();
   document.getElementById('adminParentCount').textContent = `${usersSnapshot.size} parent account${usersSnapshot.size === 1 ? '' : 's'}`;
-  document.getElementById('adminSwimmerCount').textContent = `${activeSwimmerDocs.length} active swimmer${activeSwimmerDocs.length === 1 ? '' : 's'}`;
 
   const parentSelect = swimmerForm.elements.parentUid;
   const currentValue = parentSelect.value;
