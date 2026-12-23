@@ -56,6 +56,18 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    match /invoiceChecklists/{checklistId} {
+      allow read: if isAdmin();
+      allow create, update: if isAdmin()
+        && checklistId == 'current'
+        && request.resource.data.keys().hasOnly(['checkedIds', 'updatedAt', 'updatedBy'])
+        && request.resource.data.checkedIds is list
+        && request.resource.data.checkedIds.size() <= 10000
+        && request.resource.data.updatedBy == request.auth.uid
+        && request.resource.data.updatedAt == request.time;
+      allow delete: if false;
+    }
+
     match /swimmers/{swimmerId} {
       allow read: if isAdmin() || (
         activeAccount()

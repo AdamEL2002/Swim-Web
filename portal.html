@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=20261222-1" />
+  <link rel="stylesheet" href="styles.css?v=20261223-2" />
 </head>
 <body class="portal-page">
   <header class="portal-topbar">
@@ -98,6 +98,11 @@
               <span>Instructor accounts</span>
               <small>Class access, attendance and progress</small>
               <strong>Manage instructors <span aria-hidden="true">&rarr;</span></strong>
+            </button>
+            <button class="portal-admin-menu-button" type="button" data-admin-view="invoices">
+              <span>Invoice checklist</span>
+              <small>Track invoiced swimmers each half term</small>
+              <strong>View checklist <span aria-hidden="true">&rarr;</span></strong>
             </button>
           </div>
         </div>
@@ -402,6 +407,26 @@
             <div id="unassignedSwimmers"></div>
           </section>
         </section>
+        <section id="invoicesAdminView" class="portal-admin-view" hidden>
+          <div class="portal-admin-heading">
+            <h2>Invoice Checklist</h2>
+            <div class="portal-admin-heading-actions">
+              <button class="btn portal-admin-back" type="button" data-admin-home>&larr; Back to dashboard</button>
+              <button class="btn portal-admin-back" id="resetInvoiceListBtn" type="button" disabled>Reset list</button>
+            </div>
+          </div>
+          <p id="invoiceChecklistNotice" class="portal-notice" role="status" hidden></p>
+          <div id="invoiceChecklistSummary" class="portal-invoice-summary" aria-live="polite"></div>
+          <section class="portal-invoice-section" aria-labelledby="invoiceActiveTitle">
+            <h3 id="invoiceActiveTitle">Active Swimmers</h3>
+            <ul id="invoiceActiveList" class="portal-invoice-list"></ul>
+          </section>
+          <section class="portal-invoice-section" aria-labelledby="invoiceInactiveTitle">
+            <h3 id="invoiceInactiveTitle">Inactive Swimmers</h3>
+            <ul id="invoiceInactiveList" class="portal-invoice-list"></ul>
+          </section>
+        </section>
+
         <section id="financialsAdminView" class="portal-admin-view" hidden>
           <div class="portal-admin-heading">
             <div>
@@ -443,6 +468,6 @@
     <a href="mailto:barnetpremierswim@gmail.com">Need help?</a>
   </footer>
 
-  <script type="module" src="portal.js?v=20261223-1"></script>
+  <script type="module" src="portal.js?v=20261223-2"></script>
 </body>
 </html>

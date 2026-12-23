@@ -10,6 +10,8 @@ import {
   updateProfile
 } from 'https://www.gstatic.com/firebasejs/13.0.0/firebase-auth.js';
 import {
+  arrayUnion,
+  arrayRemove,
   collection,
   doc,
   getDoc,
@@ -31,6 +33,7 @@ import { buildLessonClasses, countLessonSwimmers, formatLessonTime, lessonTimesF
 import { calculateLessonFinancials, lessonTypes } from './lesson-financials.js?v=20261222-1';
 import { getParentEmailRecipients } from './parent-email-recipients.js?v=20261222-1';
 import { parentIdsForLessons } from './parent-directory.js?v=20261222-1';
+import { buildInvoiceChecklist } from './invoice-checklist.js?v=20261223-1';
 import { londonDate, attendanceDay, canMarkAttendance, latestLessonDate, formatAttendanceDate, ageInMonths, formatAge } from './attendance.js?v=20261219-1';
 import {
   stageOutcomeId,
@@ -58,6 +61,7 @@ const swimmersAdminView = document.getElementById('swimmersAdminView');
 const classesAdminView = document.getElementById('classesAdminView');
 const financialsAdminView = document.getElementById('financialsAdminView');
 const instructorsAdminView = document.getElementById('instructorsAdminView');
+const invoicesAdminView = document.getElementById('invoicesAdminView');
 let currentRole = '';
 let currentInstructor = '';
 let attendanceRenderVersion = 0;
@@ -99,6 +103,11 @@ let privateReady = false;
 let financeReady = false;
 let scheduleReady = false;
 let stopFinancialUpdates = () => {};
+let stopInvoiceUpdates = () => {};
+let invoiceCheckedIds = [];
+let invoiceReady = false;
+let resettingInvoices = false;
+const pendingInvoices = new Map();
 const copyParentEmailsBtn = document.getElementById('copyParentEmailsBtn');
 const copyParentEmailsStatus = document.getElementById('copyParentEmailsStatus');
 const parentEmailsFallback = document.getElementById('parentEmailsFallback');
@@ -348,6 +357,7 @@ const showAdminView = view => {
   classesAdminView.hidden = view !== 'classes';
   financialsAdminView.hidden = view !== 'financials';
   instructorsAdminView.hidden = view !== 'instructors';
+  invoicesAdminView.hidden = view !== 'invoices';
   swimmerForm.hidden = true;
   window.scrollTo({ top: 0, behavior: 'smooth' });
 };
@@ -637,6 +647,99 @@ const openSwimmerEditor = async (id, mode = 'progress') => {
   }
 };
 
+const renderInvoiceChecklist = () => {
+  if (currentRole !== 'admin') return;
+  const checked = new Set(invoiceCheckedIds);
+  pendingInvoices.forEach((value, id) => { if (value) checked.add(id); else checked.delete(id); });
+  const data = buildInvoiceChecklist(adminSwimmers, [...checked]);
+  const busy = resettingInvoices || !invoiceReady;
+  document.getElementById('invoiceChecklistSummary').innerHTML = invoiceReady
+    ? `<p>Active swimmers: <strong>${data.activeInvoiced} / ${data.active.length}</strong> invoiced</p><p>All swimmers: <strong>${data.totalInvoiced} / ${data.total}</strong> invoiced</p>`
+    : '<p>Checklist not loaded yet.</p>';
+  const markup = swimmers => swimmers.length ? swimmers.map(swimmer => `<li><label>
+    <span>${escapeHtml(swimmer.name || 'Unnamed swimmer')}</span>
+    <input type="checkbox" data-invoice-swimmer="${escapeHtml(swimmer.id)}" aria-label="Invoiced: ${escapeHtml(swimmer.name || 'Unnamed swimmer')}" ${checked.has(swimmer.id) ? 'checked' : ''} ${busy || pendingInvoices.has(swimmer.id) ? 'disabled' : ''} />
+  </label></li>`).join('') : '<li class="portal-invoice-empty">No swimmers in this list.</li>';
+  document.getElementById('invoiceActiveList').innerHTML = markup(data.active);
+  document.getElementById('invoiceInactiveList').innerHTML = markup(data.inactive);
+  document.getElementById('resetInvoiceListBtn').disabled = busy || pendingInvoices.size > 0 || !invoiceCheckedIds.length;
+};
+
+const invoiceNotice = message => {
+  const notice = document.getElementById('invoiceChecklistNotice');
+  notice.textContent = message;
+  notice.hidden = !message;
+};
+
+const watchInvoiceChecklist = () => {
+  const uid = auth.currentUser?.uid;
+  stopInvoiceUpdates();
+  invoiceReady = false;
+  invoiceNotice('Loading checklist...');
+  renderInvoiceChecklist();
+  stopInvoiceUpdates = onSnapshot(doc(db, 'invoiceChecklists', 'current'), snapshot => {
+    if (uid !== auth.currentUser?.uid || currentRole !== 'admin') return;
+    invoiceCheckedIds = Array.isArray(snapshot.data()?.checkedIds) ? snapshot.data().checkedIds : [];
+    invoiceReady = true;
+    invoiceNotice('');
+    renderInvoiceChecklist();
+  }, () => {
+    if (uid !== auth.currentUser?.uid || currentRole !== 'admin') return;
+    invoiceReady = false;
+    invoiceNotice('The checklist could not be loaded. Publish the latest Firebase rules, then refresh the portal.');
+    renderInvoiceChecklist();
+  });
+};
+
+invoicesAdminView.addEventListener('change', async event => {
+  const checkbox = event.target.closest('[data-invoice-swimmer]');
+  if (!checkbox || currentRole !== 'admin' || !invoiceReady || resettingInvoices) return;
+  const id = checkbox.dataset.invoiceSwimmer;
+  if (pendingInvoices.has(id)) return;
+  const uid = auth.currentUser.uid;
+  const checked = checkbox.checked;
+  pendingInvoices.set(id, checked);
+  invoiceNotice('');
+  renderInvoiceChecklist();
+  try {
+    await setDoc(doc(db, 'invoiceChecklists', 'current'), {
+      checkedIds: checked ? arrayUnion(id) : arrayRemove(id),
+      updatedAt: serverTimestamp(), updatedBy: uid
+    }, { merge: true });
+    if (uid !== auth.currentUser?.uid || currentRole !== 'admin') return;
+    showSwimmerSaved('Invoice checklist saved.');
+  } catch (error) {
+    if (uid === auth.currentUser?.uid && currentRole === 'admin') invoiceNotice('Not saved. Check your connection and try again.');
+  } finally {
+    if (uid === auth.currentUser?.uid && currentRole === 'admin') {
+      pendingInvoices.delete(id);
+      renderInvoiceChecklist();
+    }
+  }
+});
+
+document.getElementById('resetInvoiceListBtn').addEventListener('click', async () => {
+  if (currentRole !== 'admin' || !invoiceReady || resettingInvoices || pendingInvoices.size || !invoiceCheckedIds.length) return;
+  if (!window.confirm('Reset the invoice checklist? This clears all ticks in both lists for the next half term.')) return;
+  const uid = auth.currentUser.uid;
+  resettingInvoices = true;
+  invoiceNotice('');
+  renderInvoiceChecklist();
+  try {
+    await setDoc(doc(db, 'invoiceChecklists', 'current'), {
+      checkedIds: [], updatedAt: serverTimestamp(), updatedBy: uid
+    }, { merge: true });
+    if (uid === auth.currentUser?.uid && currentRole === 'admin') showSwimmerSaved('Invoice list reset.');
+  } catch (error) {
+    if (uid === auth.currentUser?.uid && currentRole === 'admin') invoiceNotice('The list could not be reset. Please try again.');
+  } finally {
+    if (uid === auth.currentUser?.uid && currentRole === 'admin') {
+      resettingInvoices = false;
+      renderInvoiceChecklist();
+    }
+  }
+});
+
 const renderClasses = () => {
   const built = buildLessonClasses(adminSwimmers);
   if (currentRole === 'admin') {
@@ -644,6 +747,7 @@ const renderClasses = () => {
     const label = `Active swimmers (${counts.active}) | Total swimmers (${counts.total})`;
     document.getElementById('adminSwimmerCount').textContent = label;
     document.getElementById('swimmerDirectoryCount').textContent = label;
+    renderInvoiceChecklist();
   }
   const classes = currentRole === 'instructor' ? built.classes.filter(group => group.instructor === currentInstructor) : built.classes;
   const unassigned = currentRole === 'instructor' ? [] : built.unassigned;
@@ -1771,6 +1875,13 @@ onAuthStateChanged(auth, async user => {
   swimmerSaveStatus.hidden = true;
   window.clearTimeout(saveStatusTimer);
   stopFinancialUpdates();
+  stopInvoiceUpdates();
+  invoiceReady = false;
+  resettingInvoices = false;
+  pendingInvoices.clear();
+  invoiceCheckedIds = [];
+  invoicesAdminView.hidden = true;
+  ['invoiceActiveList', 'invoiceInactiveList', 'invoiceChecklistSummary'].forEach(id => document.getElementById(id).replaceChildren());
   swimmerFinance = {};
   swimmerPrivate = {};
   privateReady = false;
@@ -1841,6 +1952,7 @@ onAuthStateChanged(auth, async user => {
       showAdminView('home');
       await loadAdminData();
       watchFinancialData();
+      watchInvoiceChecklist();
     } else if (role === 'instructor') {
       if (!instructors.includes(userData.instructorName)) throw new Error('Instructor not assigned');
       currentInstructor = userData.instructorName;

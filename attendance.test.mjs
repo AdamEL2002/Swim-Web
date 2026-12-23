@@ -127,14 +127,14 @@ test('instructor loading queries only their assigned swimmers and excludes archi
 });
 
 test('instructors cannot navigate into parent, swimmer details or financial management', () => {
-  const nodes = Object.fromEntries(['adminHome', 'parentsAdminView', 'swimmersAdminView', 'classesAdminView', 'financialsAdminView', 'instructorsAdminView', 'swimmerForm'].map(name => [name, {}]));
+  const nodes = Object.fromEntries(['adminHome', 'parentsAdminView', 'swimmersAdminView', 'classesAdminView', 'financialsAdminView', 'instructorsAdminView', 'invoicesAdminView', 'swimmerForm'].map(name => [name, {}]));
   const context = vm.createContext({ ...nodes, currentRole: 'instructor', window: { scrollTo() {} } });
   const begin = source.indexOf('const showAdminView =');
   vm.runInContext(source.slice(begin, source.indexOf("document.querySelectorAll('[data-admin-view]')", begin)) + '\nglobalThis.show = showAdminView;', context);
-  for (const view of ['home', 'parents', 'swimmers', 'financials', 'instructors']) {
+  for (const view of ['home', 'parents', 'swimmers', 'financials', 'instructors', 'invoices']) {
     context.show(view);
     assert.equal(nodes.classesAdminView.hidden, false);
-    for (const name of ['adminHome', 'parentsAdminView', 'swimmersAdminView', 'financialsAdminView', 'instructorsAdminView']) assert.equal(nodes[name].hidden, true);
+    for (const name of ['adminHome', 'parentsAdminView', 'swimmersAdminView', 'financialsAdminView', 'instructorsAdminView', 'invoicesAdminView']) assert.equal(nodes[name].hidden, true);
   }
 });
 

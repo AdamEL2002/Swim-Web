@@ -3578,6 +3578,16 @@ footer {
   background: #f0fafb;
 }
 .portal-additional-lesson legend { padding: 0 6px; color: var(--navy); font-weight: 700; }
+.portal-invoice-summary { display: flex; flex-wrap: wrap; gap: 10px 28px; margin: 0 0 24px; color: var(--navy); font-weight: 700; }
+.portal-invoice-section + .portal-invoice-section { margin-top: 30px; }
+.portal-invoice-section h3 { margin-bottom: 12px; color: var(--navy); }
+.portal-invoice-list { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 16px; }
+.portal-invoice-list label { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 10px 12px; border: 1px solid #d8e3e8; border-radius: 4px; color: var(--navy); cursor: pointer; }
+.portal-invoice-list label:has(input:checked) { background: #e7f5ec; border-color: #348855; }
+.portal-invoice-list input { width: 22px; height: 22px; flex: 0 0 22px; accent-color: #237644; cursor: pointer; }
+.portal-invoice-list span { min-width: 0; overflow-wrap: anywhere; }
+.portal-invoice-empty { color: #486174; font-size: 0.9rem; }
+@media (max-width: 700px) { .portal-invoice-list { grid-template-columns: 1fr; } }
 .portal-additional-lesson .portal-remove-button { justify-self: start; }
 .portal-attendance-toolbar p { flex-basis: 100%; color: var(--navy); font-size: 0.85rem; }
 .portal-class-swimmer > .portal-attendance-row { flex: 1 1 100%; gap: 10px; }

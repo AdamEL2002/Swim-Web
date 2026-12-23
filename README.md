@@ -77,3 +77,9 @@ In Manage swimmers > Update details, use **Add lesson** to enter a second day, t
 Classes, parent email selection, parent filters and swimmer filters include both assignments. Financials count each distinct lesson booking, including two on one day, but count each child only once per day. Income for each booking uses its own lesson type; rental and staff costs stay unchanged. Identical day/start-time bookings are rejected.
 
 Second lessons have a separate `additionalAttendance` subcollection alongside the existing `attendance` records. Each class shows its own last five recorded lessons. Admin history combines both registers and labels each lesson. Instructors can access a child's progress if assigned to either lesson, but only their own class attendance. **Publish the updated Firestore rules before using second lessons**, particularly for instructor access and the new attendance register.
+
+## Invoice Checklist
+
+Admins can open **Invoice checklist** from the dashboard. Swimmers assigned to a valid lesson appear alphabetically in the active list; current profiles without an assigned lesson appear alphabetically under Inactive Swimmers. Removed profiles are excluded. A child with two lessons appears once. The two counters show invoiced active swimmers against all active swimmers, and invoiced current swimmers against all current swimmers.
+
+Ticks are shared between admin accounts and saved to `invoiceChecklists/current` in Firestore, not just the current browser. Tick and untick use atomic array operations so different admins updating different swimmers do not overwrite each other. **Reset list** asks for confirmation, then clears both lists in a single database write. It does not change bookings, progress, attendance, finances, or send invoices. It is a tracking checklist, not a record of payment. Publish the updated `firestore.rules` to enable it; parent and instructor accounts cannot access this collection.
