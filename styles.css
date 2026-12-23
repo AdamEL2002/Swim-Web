@@ -3579,6 +3579,8 @@ footer {
 }
 .portal-additional-lesson legend { padding: 0 6px; color: var(--navy); font-weight: 700; }
 .portal-invoice-summary { display: flex; flex-wrap: wrap; gap: 10px 28px; margin: 0 0 24px; color: var(--navy); font-weight: 700; }
+.portal-swimmer-directory-section h3 { color: var(--navy); margin-bottom: 12px; }
+.portal-swimmer-directory-section + .portal-swimmer-directory-section { margin-top: 28px; }
 .portal-invoice-section + .portal-invoice-section { margin-top: 30px; }
 .portal-invoice-section h3 { margin-bottom: 12px; color: var(--navy); }
 .portal-invoice-list { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 16px; }

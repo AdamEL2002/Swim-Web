@@ -306,15 +306,18 @@ swimmerForm.elements.lessonDay.addEventListener('change', () => {
   populateLessonTimes(swimmerForm.elements.lessonTime.value);
 });
 const filterSwimmers = () => {
-  filterDirectory('swimmerSearch', 'adminSwimmerList', 'noSwimmerSearchResults');
   const list = document.getElementById('adminSwimmerList');
-  const rows = Array.from(list.children);
+  const unassignedList = document.getElementById('unassignedSwimmerList');
+  const rows = [...list.children, ...unassignedList.children];
+  const term = document.getElementById('swimmerSearch').value.trim().toLocaleLowerCase('en-GB');
+  const { classes } = buildLessonClasses(adminSwimmers);
+  const assignedIds = new Set(classes.flatMap(group => group.swimmers.map(swimmer => swimmer.id)));
   const day = document.getElementById('swimmerDayFilter').value;
   const instructor = document.getElementById('swimmerInstructorFilter').value;
   const sort = document.getElementById('swimmerSort').value;
   rows.forEach(row => {
     const swimmer = adminSwimmers.find(item => item.id === row.dataset.swimmerId);
-    row.hidden = row.hidden
+    row.hidden = !row.dataset.search.toLocaleLowerCase('en-GB').includes(term)
       || Boolean((day || instructor) && !swimmerLessons(swimmer || {}).some(lesson =>
         (!day || matchingChoices(lesson.lessonDay, lessonDays).includes(day))
         && (!instructor || matchingChoices(lesson.instructor, instructors).includes(instructor))));
@@ -333,7 +336,9 @@ const filterSwimmers = () => {
     }
     return compareNames(a, b);
   });
-  rows.forEach(row => list.append(row));
+  rows.forEach(row => (assignedIds.has(row.dataset.swimmerId) ? list : unassignedList).append(row));
+  document.getElementById('assignedSwimmersSection').hidden = !Array.from(list.children).some(row => !row.hidden);
+  document.getElementById('unassignedSwimmersSection').hidden = !Array.from(unassignedList.children).some(row => !row.hidden);
   document.getElementById('noSwimmerSearchResults').hidden = !rows.length || rows.some(row => !row.hidden);
 };
 document.getElementById('parentSearch').addEventListener('input', filterParents);
@@ -1567,6 +1572,8 @@ const loadAdminData = async () => {
   });
 
   const list = document.getElementById('adminSwimmerList');
+  const directory = document.querySelector('.portal-swimmer-directory');
+  document.getElementById('unassignedSwimmerList').replaceChildren();
   list.innerHTML = activeSwimmerDocs.map(swimmerDoc => {
     const swimmer = swimmerDoc.data();
     const parentUid = swimmer.parentIds?.[0] || '';
@@ -1597,7 +1604,7 @@ const loadAdminData = async () => {
   document.getElementById('noAdminSwimmers').hidden = activeSwimmerDocs.length > 0;
   filterSwimmers();
 
-  list.querySelectorAll('[data-attendance-history]').forEach(details => {
+  directory.querySelectorAll('[data-attendance-history]').forEach(details => {
     let loading = false;
     details.addEventListener('toggle', async () => {
       if (!details.open || loading) return;
@@ -1621,7 +1628,7 @@ const loadAdminData = async () => {
 
   await loadInstructorAccounts();
 
-  list.querySelectorAll('[data-preview-parent]').forEach(button => {
+  directory.querySelectorAll('[data-preview-parent]').forEach(button => {
     button.addEventListener('click', async () => {
       const originalText = button.textContent;
       button.disabled = true;
@@ -1652,14 +1659,14 @@ const loadAdminData = async () => {
     });
   });
 
-  list.querySelectorAll('[data-edit-swimmer]').forEach(button => {
+  directory.querySelectorAll('[data-edit-swimmer]').forEach(button => {
     button.addEventListener('click', () => openSwimmerEditor(button.dataset.editSwimmer));
   });
-  list.querySelectorAll('[data-update-swimmer]').forEach(button => {
+  directory.querySelectorAll('[data-update-swimmer]').forEach(button => {
     button.addEventListener('click', () => openSwimmerEditor(button.dataset.updateSwimmer, 'details'));
   });
 
-  list.querySelectorAll('[data-remove-swimmer]').forEach(button => {
+  directory.querySelectorAll('[data-remove-swimmer]').forEach(button => {
     button.addEventListener('click', async () => {
       const swimmerName = button.dataset.swimmerName;
       if (!window.confirm(`Remove ${swimmerName} from the parent portal? Their saved progress will be kept securely in case it is needed later.`)) return;
@@ -1867,6 +1874,7 @@ onAuthStateChanged(auth, async user => {
   document.getElementById('instructorAccountList').replaceChildren();
   document.getElementById('parentAccountList').replaceChildren();
   document.getElementById('adminSwimmerList').replaceChildren();
+  document.getElementById('unassignedSwimmerList').replaceChildren();
   swimmerForm.elements.parentUid.replaceChildren(new Option('Select a parent account', ''));
   document.querySelectorAll('[data-admin-only]').forEach(element => { element.hidden = true; });
   document.getElementById('classInstructorFilter').value = '';
